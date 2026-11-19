@@ -26,6 +26,7 @@ import {
   getProposalResults,
   updateProposal,
   deleteProposal,
+  updateProposalStatus,
 } from '../services/api';
 
 import type { Proposal } from '../services/api';
@@ -230,17 +231,16 @@ export default function DashboardScreen() {
   };
 
   // Delete a proposal (administrators only).
-  
-const handleDeleteProposal = (proposalId: string) => {
-  const confirmed = window.confirm(
-    'Are you sure you want to delete this proposal? This action cannot be undone.'
-  );
+  // Browser confirmation is used for Expo web.
+  const handleDeleteProposal = async (proposalId: string) => {
+    const confirmed = window.confirm(
+      'Are you sure you want to delete this proposal? This action cannot be undone.'
+    );
 
-  if (!confirmed) {
-    return;
-  }
+    if (!confirmed) {
+      return;
+    }
 
-  const deleteRequest = async () => {
     const user = auth.currentUser;
 
     if (!user) {
@@ -263,9 +263,32 @@ const handleDeleteProposal = (proposalId: string) => {
     }
   };
 
-  deleteRequest();
-};
+  // Update proposal status (administrators only).
+  const handleUpdateProposalStatus = async (
+    proposalId: string,
+    status: 'open' | 'closed' | 'approved' | 'rejected'
+  ) => {
+    const user = auth.currentUser;
 
+    if (!user) {
+      router.replace('/');
+      return;
+    }
+
+    try {
+      const token = await user.getIdToken();
+
+      await updateProposalStatus(proposalId, status, token);
+
+      await loadDashboard();
+
+      window.alert(`Proposal status updated to ${status}.`);
+    } catch (error: any) {
+      window.alert(
+        error.message || 'Unable to update proposal status.'
+      );
+    }
+  };
 
   // Submit a vote.
   const handleVote = async (
@@ -324,7 +347,9 @@ const handleDeleteProposal = (proposalId: string) => {
         <View style={styles.header}>
           <View>
             <Text style={styles.brand}>VoiceBridge</Text>
-            <Text style={styles.subtitle}>Student Dashboard</Text>
+            <Text style={styles.subtitle}>
+              Student Dashboard
+            </Text>
           </View>
 
           <Pressable
@@ -613,6 +638,71 @@ const handleDeleteProposal = (proposalId: string) => {
                         Delete Proposal
                       </Text>
                     </Pressable>
+                  )}
+
+                  {/* Administrator proposal status controls */}
+                  {userRole === 'admin' && (
+                    <View style={styles.adminControls}>
+                      <Text style={styles.adminHeading}>
+                        Admin Controls
+                      </Text>
+
+                      <Pressable
+                        style={styles.approveButton}
+                        onPress={() =>
+                          handleUpdateProposalStatus(
+                            proposal._id,
+                            'approved'
+                          )
+                        }
+                      >
+                        <Text style={styles.adminButtonText}>
+                          Approve Proposal
+                        </Text>
+                      </Pressable>
+
+                      <Pressable
+                        style={styles.rejectButton}
+                        onPress={() =>
+                          handleUpdateProposalStatus(
+                            proposal._id,
+                            'rejected'
+                          )
+                        }
+                      >
+                        <Text style={styles.adminButtonText}>
+                          Reject Proposal
+                        </Text>
+                      </Pressable>
+
+                      <Pressable
+                        style={styles.closeButton}
+                        onPress={() =>
+                          handleUpdateProposalStatus(
+                            proposal._id,
+                            'closed'
+                          )
+                        }
+                      >
+                        <Text style={styles.adminButtonText}>
+                          Close Voting
+                        </Text>
+                      </Pressable>
+
+                      <Pressable
+                        style={styles.reopenButton}
+                        onPress={() =>
+                          handleUpdateProposalStatus(
+                            proposal._id,
+                            'open'
+                          )
+                        }
+                      >
+                        <Text style={styles.adminButtonText}>
+                          Reopen Proposal
+                        </Text>
+                      </Pressable>
+                    </View>
                   )}
 
                   {/* Voting controls */}
@@ -978,6 +1068,49 @@ const styles = StyleSheet.create({
     color: '#B83A3A',
     fontWeight: 'bold',
   },
+  adminControls: {
+    marginTop: 18,
+    padding: 14,
+    backgroundColor: '#F4F7FC',
+    borderRadius: 10,
+  },
+  adminHeading: {
+    fontSize: 15,
+    fontWeight: 'bold',
+    color: '#142B50',
+    marginBottom: 10,
+  },
+  approveButton: {
+    backgroundColor: '#27834A',
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  rejectButton: {
+    backgroundColor: '#B83A3A',
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  closeButton: {
+    backgroundColor: '#65748B',
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  reopenButton: {
+    backgroundColor: '#2364AA',
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  adminButtonText: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
+  },
   footer: {
     textAlign: 'center',
     color: '#8995A7',
@@ -985,4 +1118,3 @@ const styles = StyleSheet.create({
     marginTop: 25,
   },
 });
-

@@ -157,3 +157,18 @@ export async function deleteProposal(
     idToken
   );
 }
+
+
+// Update a proposal's status (admin only).
+export async function updateProposalStatus(
+  proposalId: string,
+  status: 'open' | 'closed' | 'approved' | 'rejected',
+  idToken: string
+) {
+  return apiRequest(
+    `/proposals/${proposalId}/status`,
+    'PUT',
+    idToken,
+    { status }
+  );
+}
