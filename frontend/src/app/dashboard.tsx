@@ -1,0 +1,643 @@
+
+import { useCallback, useEffect, useState } from 'react';
+import {
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+  SafeAreaView,
+  ScrollView,
+  ActivityIndicator,
+  RefreshControl,
+  TextInput,
+  Alert,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { onAuthStateChanged } from 'firebase/auth';
+
+import { auth } from '../config/firebase';
+import { logoutUser } from '../services/auth';
+import {
+  getUserProfile,
+  getProposals,
+  createProposal,
+  submitVote,
+  getProposalResults,
+  Proposal,
+} from '../services/api';
+
+export default function DashboardScreen() {
+  const router = useRouter();
+
+  const [userName, setUserName] = useState('Student');
+  const [proposals, setProposals] = useState<Proposal[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [showForm, setShowForm] = useState(false);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [category, setCategory] = useState('Technology');
+
+  const loadDashboard = useCallback(async () => {
+    const user = auth.currentUser;
+
+    if (!user) {
+      router.replace('/');
+      return;
+    }
+
+    try {
+      const token = await user.getIdToken();
+
+      const [profile, proposalData] = await Promise.all([
+        getUserProfile(token),
+        getProposals(),
+      ]);
+
+      setUserName(profile.name || 'Student');
+      setProposals(proposalData);
+    } catch (error: any) {
+      Alert.alert(
+        'Dashboard Error',
+        error.message || 'Unable to load dashboard.'
+      );
+    } finally {
+      setIsLoading(false);
+      setRefreshing(false);
+    }
+  }, [router]);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (!user) {
+        router.replace('/');
+      } else {
+        loadDashboard();
+      }
+    });
+
+    return unsubscribe;
+  }, [loadDashboard, router]);
+
+  const refreshDashboard = async () => {
+    setRefreshing(true);
+    await loadDashboard();
+  };
+
+  const handleLogout = async () => {
+    try {
+      await logoutUser();
+      router.replace('/');
+    } catch (error: any) {
+      Alert.alert('Logout Error', error.message);
+    }
+  };
+
+  const handleCreateProposal = async () => {
+    if (!title.trim() || !description.trim()) {
+      Alert.alert('Missing Information', 'Enter a title and description.');
+      return;
+    }
+
+    const user = auth.currentUser;
+
+    if (!user) {
+      router.replace('/');
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      const token = await user.getIdToken();
+
+      await createProposal(
+        title.trim(),
+        description.trim(),
+        category,
+        token
+      );
+
+      Alert.alert('Success', 'Your proposal has been submitted!');
+
+      setTitle('');
+      setDescription('');
+      setCategory('Technology');
+      setShowForm(false);
+
+      await loadDashboard();
+    } catch (error: any) {
+      Alert.alert('Submission Error', error.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleVote = async (
+    proposalId: string,
+    vote: 'support' | 'oppose'
+  ) => {
+    const user = auth.currentUser;
+
+    if (!user) {
+      router.replace('/');
+      return;
+    }
+
+    try {
+      const token = await user.getIdToken();
+
+      await submitVote(proposalId, vote, token);
+
+      const results = await getProposalResults(proposalId);
+
+      Alert.alert(
+        'Vote Submitted',
+        `Support: ${results.support}\nOppose: ${results.oppose}\nTotal votes: ${results.total_votes}`
+      );
+    } catch (error: any) {
+      Alert.alert('Voting Error', error.message);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#142B50" />
+        <Text style={styles.loadingText}>Loading VoiceBridge...</Text>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={refreshDashboard}
+          />
+        }
+      >
+        {/* Dashboard header */}
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.brand}>VoiceBridge</Text>
+            <Text style={styles.subtitle}>Student Dashboard</Text>
+          </View>
+
+          <Pressable style={styles.logoutButton} onPress={handleLogout}>
+            <Text style={styles.logoutText}>Sign Out</Text>
+          </Pressable>
+        </View>
+
+        {/* Welcome section */}
+        <View style={styles.welcomeCard}>
+          <Text style={styles.welcomeLabel}>WELCOME BACK</Text>
+          <Text style={styles.welcomeName}>Hello, {userName}!</Text>
+          <Text style={styles.welcomeDescription}>
+            Your campus. Your ideas. Your voice.
+          </Text>
+        </View>
+
+        {/* Dashboard statistics */}
+        <View style={styles.statsContainer}>
+          <View style={styles.statCard}>
+            <Text style={styles.statNumber}>{proposals.length}</Text>
+            <Text style={styles.statLabel}>Campus Proposals</Text>
+          </View>
+
+          <View style={styles.statCard}>
+            <Text style={styles.statNumber}>
+              {proposals.filter((p) => p.status === 'open').length}
+            </Text>
+            <Text style={styles.statLabel}>Open Proposals</Text>
+          </View>
+        </View>
+
+        {/* Create proposal button */}
+        <Pressable
+          style={styles.createButton}
+          onPress={() => setShowForm(!showForm)}
+        >
+          <Text style={styles.createButtonText}>
+            {showForm ? 'Close Proposal Form' : '+ Submit a Proposal'}
+          </Text>
+        </Pressable>
+
+        {/* Proposal submission form */}
+        {showForm && (
+          <View style={styles.formCard}>
+            <Text style={styles.sectionTitle}>New Campus Proposal</Text>
+
+            <Text style={styles.label}>Proposal Title</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Enter proposal title"
+              value={title}
+              onChangeText={setTitle}
+            />
+
+            <Text style={styles.label}>Description</Text>
+            <TextInput
+              style={[styles.input, styles.descriptionInput]}
+              placeholder="Explain your campus improvement idea..."
+              value={description}
+              onChangeText={setDescription}
+              multiline
+              textAlignVertical="top"
+            />
+
+            <Text style={styles.label}>Category</Text>
+
+            <View style={styles.categoryContainer}>
+              {['Technology', 'Facilities', 'Academics', 'Student Life'].map(
+                (item) => (
+                  <Pressable
+                    key={item}
+                    style={[
+                      styles.categoryButton,
+                      category === item && styles.selectedCategory,
+                    ]}
+                    onPress={() => setCategory(item)}
+                  >
+                    <Text
+                      style={[
+                        styles.categoryText,
+                        category === item && styles.selectedCategoryText,
+                      ]}
+                    >
+                      {item}
+                    </Text>
+                  </Pressable>
+                )
+              )}
+            </View>
+
+            <Pressable
+              style={[
+                styles.submitButton,
+                submitting && styles.disabledButton,
+              ]}
+              onPress={handleCreateProposal}
+              disabled={submitting}
+            >
+              <Text style={styles.submitButtonText}>
+                {submitting ? 'Submitting...' : 'Submit Proposal'}
+              </Text>
+            </Pressable>
+          </View>
+        )}
+
+        {/* Campus proposals */}
+        <View style={styles.proposalsHeader}>
+          <Text style={styles.sectionTitle}>Campus Proposals</Text>
+          <Text style={styles.proposalCount}>
+            {proposals.length} total
+          </Text>
+        </View>
+
+        {proposals.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>No proposals yet</Text>
+            <Text style={styles.emptyDescription}>
+              Be the first student to share an idea for improving campus!
+            </Text>
+          </View>
+        ) : (
+          proposals.map((proposal) => (
+            <View key={proposal._id} style={styles.proposalCard}>
+              <View style={styles.proposalTop}>
+                <Text style={styles.categoryBadge}>
+                  {proposal.category}
+                </Text>
+
+                <Text style={styles.status}>
+                  {proposal.status.toUpperCase()}
+                </Text>
+              </View>
+
+              <Text style={styles.proposalTitle}>{proposal.title}</Text>
+
+              <Text style={styles.proposalDescription}>
+                {proposal.description}
+              </Text>
+
+              <Text style={styles.proposalDate}>
+                Submitted: {proposal.created_at.slice(0, 10)}
+              </Text>
+              {proposal.status === 'open' && (
+                <View style={styles.voteContainer}>
+                  <Pressable
+                    style={styles.supportButton}
+                    onPress={() => handleVote(proposal._id, 'support')}
+                  >
+                    <Text style={styles.voteText}>Support</Text>
+                  </Pressable>
+
+                  <Pressable
+                    style={styles.opposeButton}
+                    onPress={() => handleVote(proposal._id, 'oppose')}
+                  >
+                    <Text style={styles.voteText}>Oppose</Text>
+                  </Pressable>
+                </View>
+              )}
+
+              <Pressable
+                style={styles.commentsButton}
+                onPress={() => router.push(`/proposal/${proposal._id}`)}
+              >
+                <Text style={styles.commentsText}>View Proposal & Comments</Text>
+              </Pressable>
+            </View>
+          ))
+        )}
+
+        <Text style={styles.footer}>
+          VoiceBridge | Connecting Students and Administration
+        </Text>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F4F7FC',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F4F7FC',
+  },
+  loadingText: {
+    marginTop: 12,
+    color: '#65748B',
+  },
+  scrollContent: {
+    padding: 20,
+    paddingBottom: 40,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 22,
+  },
+  brand: {
+    fontSize: 25,
+    fontWeight: 'bold',
+    color: '#142B50',
+  },
+  subtitle: {
+    color: '#65748B',
+    marginTop: 3,
+  },
+  logoutButton: {
+    backgroundColor: '#E5EAF2',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 9,
+  },
+  logoutText: {
+    color: '#142B50',
+    fontWeight: '600',
+  },
+  welcomeCard: {
+    backgroundColor: '#142B50',
+    padding: 24,
+    borderRadius: 17,
+    marginBottom: 18,
+  },
+  welcomeLabel: {
+    color: '#B7C9E5',
+    fontSize: 11,
+    fontWeight: 'bold',
+    letterSpacing: 1.5,
+  },
+  welcomeName: {
+    color: '#FFFFFF',
+    fontSize: 27,
+    fontWeight: 'bold',
+    marginTop: 10,
+  },
+  welcomeDescription: {
+    color: '#D6E1F0',
+    marginTop: 8,
+  },
+  statsContainer: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 18,
+  },
+  statCard: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    padding: 18,
+    borderRadius: 13,
+    alignItems: 'center',
+  },
+  statNumber: {
+    fontSize: 27,
+    fontWeight: 'bold',
+    color: '#142B50',
+  },
+  statLabel: {
+    fontSize: 12,
+    color: '#65748B',
+    marginTop: 5,
+  },
+  createButton: {
+    backgroundColor: '#2364AA',
+    padding: 16,
+    borderRadius: 11,
+    alignItems: 'center',
+    marginBottom: 22,
+  },
+  createButtonText: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
+    fontSize: 15,
+  },
+  formCard: {
+    backgroundColor: '#FFFFFF',
+    padding: 20,
+    borderRadius: 14,
+    marginBottom: 24,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#142B50',
+  },
+  label: {
+    fontWeight: '600',
+    color: '#263750',
+    marginTop: 16,
+    marginBottom: 7,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#DCE3ED',
+    borderRadius: 9,
+    padding: 12,
+    color: '#142B50',
+    backgroundColor: '#FFFFFF',
+  },
+  descriptionInput: {
+    height: 105,
+  },
+  categoryContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 3,
+  },
+  categoryButton: {
+    borderWidth: 1,
+    borderColor: '#DCE3ED',
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  selectedCategory: {
+    backgroundColor: '#142B50',
+    borderColor: '#142B50',
+  },
+  categoryText: {
+    color: '#65748B',
+    fontSize: 12,
+  },
+  selectedCategoryText: {
+    color: '#FFFFFF',
+  },
+  submitButton: {
+    backgroundColor: '#2364AA',
+    padding: 15,
+    borderRadius: 9,
+    alignItems: 'center',
+    marginTop: 20,
+  },
+  disabledButton: {
+    opacity: 0.6,
+  },
+  submitButtonText: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
+  },
+  proposalsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  proposalCount: {
+    color: '#65748B',
+    fontSize: 12,
+  },
+  emptyCard: {
+    backgroundColor: '#FFFFFF',
+    padding: 25,
+    borderRadius: 13,
+    alignItems: 'center',
+  },
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: 'bold',
+    color: '#142B50',
+  },
+  emptyDescription: {
+    textAlign: 'center',
+    color: '#65748B',
+    marginTop: 8,
+    lineHeight: 20,
+  },
+  proposalCard: {
+    backgroundColor: '#FFFFFF',
+    padding: 18,
+    borderRadius: 13,
+    marginBottom: 14,
+  },
+  proposalTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  categoryBadge: {
+    backgroundColor: '#E8F0FA',
+    color: '#2364AA',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  status: {
+    fontSize: 10,
+    fontWeight: 'bold',
+    color: '#27834A',
+  },
+  proposalTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#142B50',
+    marginTop: 14,
+  },
+  proposalDescription: {
+    color: '#65748B',
+    lineHeight: 21,
+    marginTop: 8,
+  },
+  proposalDate: {
+    color: '#8995A7',
+    fontSize: 11,
+    marginTop: 12,
+  },
+  voteContainer: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 16,
+  },
+  supportButton: {
+    flex: 1,
+    backgroundColor: '#27834A',
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  opposeButton: {
+    flex: 1,
+    backgroundColor: '#B83A3A',
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  voteText: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
+  },
+  commentsButton: {
+    borderWidth: 1,
+    borderColor: '#DCE3ED',
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  commentsText: {
+    color: '#2364AA',
+    fontWeight: '600',
+  },
+  footer: {
+    textAlign: 'center',
+    color: '#8995A7',
+    fontSize: 11,
+    marginTop: 25,
+  },
+});

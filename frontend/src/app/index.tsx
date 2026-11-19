@@ -14,8 +14,10 @@ import {
 
 import { loginUser, registerUser } from '../services/auth';
 import { registerProfile, getUserProfile } from '../services/api';
+import { useRouter } from 'expo-router';
 
 export default function HomeScreen() {
+  const router = useRouter();
   const [isRegistering, setIsRegistering] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -63,7 +65,8 @@ export default function HomeScreen() {
         // Verify the user's profile through the backend.
         await getUserProfile(idToken);
 
-        alert('Login successful! Welcome to VoiceBridge.');
+        
+        router.replace('/dashboard');
       }
     } catch (error: any) {
       alert(error.message || 'Something went wrong. Please try again.');

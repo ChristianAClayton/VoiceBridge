@@ -1,48 +1,148 @@
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
+// Proposal information returned by the backend.
+export interface Proposal {
+  _id: string;
+  title: string;
+  description: string;
+  category: string;
+  creator_id: string;
+  status: 'open' | 'closed' | 'approved' | 'rejected';
+  created_at: string;
+}
+
+// Comment information returned by the backend.
+export interface ProposalComment {
+  _id: string;
+  user_id: string;
+  proposal_id: string;
+  comment: string;
+  created_at: string;
+}
+
+// Shared function for communicating with FastAPI.
+async function apiRequest(
+  endpoint: string,
+  method: string = 'GET',
+  idToken?: string,
+  body?: object
+) {
+  if (!API_URL) {
+    throw new Error('Backend API URL is not configured.');
+  }
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+
+  if (idToken) {
+    headers.Authorization = `Bearer ${idToken}`;
+  }
+
+  const response = await fetch(`${API_URL}${endpoint}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.detail || 'Something went wrong. Please try again.'
+    );
+  }
+
+  return data;
+}
+
 // Register a new user profile in the VoiceBridge backend.
 export async function registerProfile(name: string, idToken: string) {
-  if (!API_URL) {
-    throw new Error('Backend API URL is not configured.');
-  }
-
-  const response = await fetch(`${API_URL}/auth/register`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${idToken}`,
-    },
-    body: JSON.stringify({ name }),
-  });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(data.detail || 'Profile registration failed.');
-  }
-
-  return data;
+  return apiRequest('/auth/register', 'POST', idToken, { name });
 }
 
-// Retrieve the signed-in user's profile from the backend.
+// Retrieve the signed-in user's profile.
 export async function getUserProfile(idToken: string) {
-  if (!API_URL) {
-    throw new Error('Backend API URL is not configured.');
-  }
-
-  const response = await fetch(`${API_URL}/users/me`, {
-    method: 'GET',
-    headers: {
-      Authorization: `Bearer ${idToken}`,
-    },
-  });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(data.detail || 'Could not retrieve user profile.');
-  }
-
-  return data;
+  return apiRequest('/users/me', 'GET', idToken);
 }
+
+// Retrieve all campus proposals.
+export async function getProposals(): Promise<Proposal[]> {
+  return apiRequest('/proposals');
+}
+
+// Retrieve one proposal.
+export async function getProposal(proposalId: string): Promise<Proposal> {
+  return apiRequest(`/proposals/${proposalId}`);
+}
+
+// Submit a new proposal.
+export async function createProposal(
+  title: string,
+  description: string,
+  category: string,
+  idToken: string
+) {
+  return apiRequest('/proposals', 'POST', idToken, {
+    title,
+    description,
+    category,
+  });
+}
+
+// Update an existing proposal.
+export async function updateProposal(
+  proposalId: string,
+  title: string,
+  description: string,
+  category: string,
+  idToken: string
+) {
+  return apiRequest(`/proposals/${proposalId}`, 'PUT', idToken, {
+    title,
+    description,
+    category,
+  });
+}
+
+// Submit a support or oppose vote.
+export async function submitVote(
+  proposalId: string,
+  vote: 'support' | 'oppose',
+  idToken: string
+) {
+  return apiRequest(
+    `/proposals/${proposalId}/vote`,
+    'POST',
+    idToken,
+    { vote }
+  );
+}
+
+// Retrieve voting results.
+export async function getProposalResults(proposalId: string) {
+  return apiRequest(`/proposals/${proposalId}/results`);
+}
+
+// Submit a comment.
+export async function addComment(
+  proposalId: string,
+  comment: string,
+  idToken: string
+) {
+  return apiRequest(
+    `/proposals/${proposalId}/comments`,
+    'POST',
+    idToken,
+    { comment }
+  );
+}
+
+// Retrieve comments for a proposal.
+export async function getComments(
+  proposalId: string
+): Promise<ProposalComment[]> {
+  return apiRequest(`/proposals/${proposalId}/comments`);
+}
+
