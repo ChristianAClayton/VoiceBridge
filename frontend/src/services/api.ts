@@ -146,3 +146,14 @@ export async function getComments(
   return apiRequest(`/proposals/${proposalId}/comments`);
 }
 
+// Delete a proposal (admin only).
+export async function deleteProposal(
+  proposalId: string,
+  idToken: string
+) {
+  return apiRequest(
+    `/proposals/${proposalId}`,
+    'DELETE',
+    idToken
+  );
+}

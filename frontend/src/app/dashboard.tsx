@@ -17,29 +17,45 @@ import { onAuthStateChanged } from 'firebase/auth';
 
 import { auth } from '../config/firebase';
 import { logoutUser } from '../services/auth';
+
 import {
   getUserProfile,
   getProposals,
   createProposal,
   submitVote,
   getProposalResults,
-  Proposal,
+  updateProposal,
+  deleteProposal,
 } from '../services/api';
+
+import type { Proposal } from '../services/api';
 
 export default function DashboardScreen() {
   const router = useRouter();
 
   const [userName, setUserName] = useState('Student');
+  const [userRole, setUserRole] = useState('student');
+
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
+  // Proposal creation states.
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('Technology');
 
+  // Proposal editing states.
+  const [editingProposalId, setEditingProposalId] =
+    useState<string | null>(null);
+
+  const [editTitle, setEditTitle] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editCategory, setEditCategory] = useState('Technology');
+
+  // Load dashboard information.
   const loadDashboard = useCallback(async () => {
     const user = auth.currentUser;
 
@@ -57,6 +73,7 @@ export default function DashboardScreen() {
       ]);
 
       setUserName(profile.name || 'Student');
+      setUserRole(profile.role || 'student');
       setProposals(proposalData);
     } catch (error: any) {
       Alert.alert(
@@ -81,11 +98,13 @@ export default function DashboardScreen() {
     return unsubscribe;
   }, [loadDashboard, router]);
 
+  // Refresh dashboard.
   const refreshDashboard = async () => {
     setRefreshing(true);
     await loadDashboard();
   };
 
+  // Sign out.
   const handleLogout = async () => {
     try {
       await logoutUser();
@@ -95,9 +114,13 @@ export default function DashboardScreen() {
     }
   };
 
+  // Create a new proposal.
   const handleCreateProposal = async () => {
     if (!title.trim() || !description.trim()) {
-      Alert.alert('Missing Information', 'Enter a title and description.');
+      Alert.alert(
+        'Missing Information',
+        'Enter a title and description.'
+      );
       return;
     }
 
@@ -129,12 +152,122 @@ export default function DashboardScreen() {
 
       await loadDashboard();
     } catch (error: any) {
-      Alert.alert('Submission Error', error.message);
+      Alert.alert(
+        'Submission Error',
+        error.message || 'Unable to submit proposal.'
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
+  // Begin editing a proposal.
+  const handleEditProposal = (proposal: Proposal) => {
+    setEditingProposalId(proposal._id);
+    setEditTitle(proposal.title);
+    setEditDescription(proposal.description);
+    setEditCategory(proposal.category);
+  };
+
+  // Cancel editing.
+  const handleCancelEdit = () => {
+    setEditingProposalId(null);
+    setEditTitle('');
+    setEditDescription('');
+    setEditCategory('Technology');
+  };
+
+  // Save proposal changes.
+  const handleUpdateProposal = async () => {
+    if (!editingProposalId) {
+      return;
+    }
+
+    if (!editTitle.trim() || !editDescription.trim()) {
+      Alert.alert(
+        'Missing Information',
+        'Please complete the title and description.'
+      );
+      return;
+    }
+
+    const user = auth.currentUser;
+
+    if (!user) {
+      router.replace('/');
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      const token = await user.getIdToken();
+
+      await updateProposal(
+        editingProposalId,
+        editTitle.trim(),
+        editDescription.trim(),
+        editCategory,
+        token
+      );
+
+      handleCancelEdit();
+
+      await loadDashboard();
+
+      Alert.alert(
+        'Success',
+        'Your proposal has been updated!'
+      );
+    } catch (error: any) {
+      Alert.alert(
+        'Update Error',
+        error.message || 'Unable to update proposal.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Delete a proposal (administrators only).
+  
+const handleDeleteProposal = (proposalId: string) => {
+  const confirmed = window.confirm(
+    'Are you sure you want to delete this proposal? This action cannot be undone.'
+  );
+
+  if (!confirmed) {
+    return;
+  }
+
+  const deleteRequest = async () => {
+    const user = auth.currentUser;
+
+    if (!user) {
+      router.replace('/');
+      return;
+    }
+
+    try {
+      const token = await user.getIdToken();
+
+      await deleteProposal(proposalId, token);
+
+      await loadDashboard();
+
+      window.alert('The proposal has been deleted successfully.');
+    } catch (error: any) {
+      window.alert(
+        error.message || 'Unable to delete proposal.'
+      );
+    }
+  };
+
+  deleteRequest();
+};
+
+
+  // Submit a vote.
   const handleVote = async (
     proposalId: string,
     vote: 'support' | 'oppose'
@@ -158,7 +291,10 @@ export default function DashboardScreen() {
         `Support: ${results.support}\nOppose: ${results.oppose}\nTotal votes: ${results.total_votes}`
       );
     } catch (error: any) {
-      Alert.alert('Voting Error', error.message);
+      Alert.alert(
+        'Voting Error',
+        error.message || 'Unable to submit vote.'
+      );
     }
   };
 
@@ -166,7 +302,9 @@ export default function DashboardScreen() {
     return (
       <SafeAreaView style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#142B50" />
-        <Text style={styles.loadingText}>Loading VoiceBridge...</Text>
+        <Text style={styles.loadingText}>
+          Loading VoiceBridge...
+        </Text>
       </SafeAreaView>
     );
   }
@@ -189,7 +327,10 @@ export default function DashboardScreen() {
             <Text style={styles.subtitle}>Student Dashboard</Text>
           </View>
 
-          <Pressable style={styles.logoutButton} onPress={handleLogout}>
+          <Pressable
+            style={styles.logoutButton}
+            onPress={handleLogout}
+          >
             <Text style={styles.logoutText}>Sign Out</Text>
           </Pressable>
         </View>
@@ -197,7 +338,11 @@ export default function DashboardScreen() {
         {/* Welcome section */}
         <View style={styles.welcomeCard}>
           <Text style={styles.welcomeLabel}>WELCOME BACK</Text>
-          <Text style={styles.welcomeName}>Hello, {userName}!</Text>
+
+          <Text style={styles.welcomeName}>
+            Hello, {userName}!
+          </Text>
+
           <Text style={styles.welcomeDescription}>
             Your campus. Your ideas. Your voice.
           </Text>
@@ -206,15 +351,21 @@ export default function DashboardScreen() {
         {/* Dashboard statistics */}
         <View style={styles.statsContainer}>
           <View style={styles.statCard}>
-            <Text style={styles.statNumber}>{proposals.length}</Text>
-            <Text style={styles.statLabel}>Campus Proposals</Text>
+            <Text style={styles.statNumber}>
+              {proposals.length}
+            </Text>
+            <Text style={styles.statLabel}>
+              Campus Proposals
+            </Text>
           </View>
 
           <View style={styles.statCard}>
             <Text style={styles.statNumber}>
               {proposals.filter((p) => p.status === 'open').length}
             </Text>
-            <Text style={styles.statLabel}>Open Proposals</Text>
+            <Text style={styles.statLabel}>
+              Open Proposals
+            </Text>
           </View>
         </View>
 
@@ -224,16 +375,21 @@ export default function DashboardScreen() {
           onPress={() => setShowForm(!showForm)}
         >
           <Text style={styles.createButtonText}>
-            {showForm ? 'Close Proposal Form' : '+ Submit a Proposal'}
+            {showForm
+              ? 'Close Proposal Form'
+              : '+ Submit a Proposal'}
           </Text>
         </Pressable>
 
         {/* Proposal submission form */}
         {showForm && (
           <View style={styles.formCard}>
-            <Text style={styles.sectionTitle}>New Campus Proposal</Text>
+            <Text style={styles.sectionTitle}>
+              New Campus Proposal
+            </Text>
 
             <Text style={styles.label}>Proposal Title</Text>
+
             <TextInput
               style={styles.input}
               placeholder="Enter proposal title"
@@ -242,6 +398,7 @@ export default function DashboardScreen() {
             />
 
             <Text style={styles.label}>Description</Text>
+
             <TextInput
               style={[styles.input, styles.descriptionInput]}
               placeholder="Explain your campus improvement idea..."
@@ -254,27 +411,31 @@ export default function DashboardScreen() {
             <Text style={styles.label}>Category</Text>
 
             <View style={styles.categoryContainer}>
-              {['Technology', 'Facilities', 'Academics', 'Student Life'].map(
-                (item) => (
-                  <Pressable
-                    key={item}
+              {[
+                'Technology',
+                'Facilities',
+                'Academics',
+                'Student Life',
+              ].map((item) => (
+                <Pressable
+                  key={item}
+                  style={[
+                    styles.categoryButton,
+                    category === item && styles.selectedCategory,
+                  ]}
+                  onPress={() => setCategory(item)}
+                >
+                  <Text
                     style={[
-                      styles.categoryButton,
-                      category === item && styles.selectedCategory,
+                      styles.categoryText,
+                      category === item &&
+                        styles.selectedCategoryText,
                     ]}
-                    onPress={() => setCategory(item)}
                   >
-                    <Text
-                      style={[
-                        styles.categoryText,
-                        category === item && styles.selectedCategoryText,
-                      ]}
-                    >
-                      {item}
-                    </Text>
-                  </Pressable>
-                )
-              )}
+                    {item}
+                  </Text>
+                </Pressable>
+              ))}
             </View>
 
             <Pressable
@@ -294,7 +455,10 @@ export default function DashboardScreen() {
 
         {/* Campus proposals */}
         <View style={styles.proposalsHeader}>
-          <Text style={styles.sectionTitle}>Campus Proposals</Text>
+          <Text style={styles.sectionTitle}>
+            Campus Proposals
+          </Text>
+
           <Text style={styles.proposalCount}>
             {proposals.length} total
           </Text>
@@ -302,7 +466,10 @@ export default function DashboardScreen() {
 
         {proposals.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>No proposals yet</Text>
+            <Text style={styles.emptyTitle}>
+              No proposals yet
+            </Text>
+
             <Text style={styles.emptyDescription}>
               Be the first student to share an idea for improving campus!
             </Text>
@@ -320,39 +487,174 @@ export default function DashboardScreen() {
                 </Text>
               </View>
 
-              <Text style={styles.proposalTitle}>{proposal.title}</Text>
+              {editingProposalId === proposal._id ? (
+                /* Proposal editing form */
+                <View style={styles.editForm}>
+                  <Text style={styles.editHeading}>
+                    Edit Proposal
+                  </Text>
 
-              <Text style={styles.proposalDescription}>
-                {proposal.description}
-              </Text>
+                  <Text style={styles.label}>
+                    Proposal Title
+                  </Text>
 
-              <Text style={styles.proposalDate}>
-                Submitted: {proposal.created_at.slice(0, 10)}
-              </Text>
-              {proposal.status === 'open' && (
-                <View style={styles.voteContainer}>
+                  <TextInput
+                    style={styles.input}
+                    value={editTitle}
+                    onChangeText={setEditTitle}
+                    placeholder="Enter proposal title"
+                  />
+
+                  <Text style={styles.label}>
+                    Description
+                  </Text>
+
+                  <TextInput
+                    style={[
+                      styles.input,
+                      styles.descriptionInput,
+                    ]}
+                    value={editDescription}
+                    onChangeText={setEditDescription}
+                    placeholder="Enter proposal description"
+                    multiline
+                    textAlignVertical="top"
+                  />
+
+                  <Text style={styles.label}>Category</Text>
+
+                  <View style={styles.categoryContainer}>
+                    {[
+                      'Technology',
+                      'Facilities',
+                      'Academics',
+                      'Student Life',
+                    ].map((item) => (
+                      <Pressable
+                        key={item}
+                        style={[
+                          styles.categoryButton,
+                          editCategory === item &&
+                            styles.selectedCategory,
+                        ]}
+                        onPress={() => setEditCategory(item)}
+                      >
+                        <Text
+                          style={[
+                            styles.categoryText,
+                            editCategory === item &&
+                              styles.selectedCategoryText,
+                          ]}
+                        >
+                          {item}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+
                   <Pressable
-                    style={styles.supportButton}
-                    onPress={() => handleVote(proposal._id, 'support')}
+                    style={[
+                      styles.submitButton,
+                      submitting && styles.disabledButton,
+                    ]}
+                    onPress={handleUpdateProposal}
+                    disabled={submitting}
                   >
-                    <Text style={styles.voteText}>Support</Text>
+                    <Text style={styles.submitButtonText}>
+                      {submitting ? 'Saving...' : 'Save Changes'}
+                    </Text>
                   </Pressable>
 
                   <Pressable
-                    style={styles.opposeButton}
-                    onPress={() => handleVote(proposal._id, 'oppose')}
+                    style={styles.cancelButton}
+                    onPress={handleCancelEdit}
                   >
-                    <Text style={styles.voteText}>Oppose</Text>
+                    <Text style={styles.cancelText}>
+                      Cancel Editing
+                    </Text>
                   </Pressable>
                 </View>
-              )}
+              ) : (
+                <>
+                  <Text style={styles.proposalTitle}>
+                    {proposal.title}
+                  </Text>
 
-              <Pressable
-                style={styles.commentsButton}
-                onPress={() => router.push(`/proposal/${proposal._id}`)}
-              >
-                <Text style={styles.commentsText}>View Proposal & Comments</Text>
-              </Pressable>
+                  <Text style={styles.proposalDescription}>
+                    {proposal.description}
+                  </Text>
+
+                  <Text style={styles.proposalDate}>
+                    Submitted: {proposal.created_at.slice(0, 10)}
+                  </Text>
+
+                  {/* Edit button for proposal owner */}
+                  {proposal.creator_id === auth.currentUser?.uid &&
+                    proposal.status === 'open' && (
+                      <Pressable
+                        style={styles.editButton}
+                        onPress={() => handleEditProposal(proposal)}
+                      >
+                        <Text style={styles.editButtonText}>
+                          Edit Proposal
+                        </Text>
+                      </Pressable>
+                    )}
+
+                  {/* Delete button for administrators */}
+                  {userRole === 'admin' && (
+                    <Pressable
+                      style={styles.deleteButton}
+                      onPress={() =>
+                        handleDeleteProposal(proposal._id)
+                      }
+                    >
+                      <Text style={styles.deleteButtonText}>
+                        Delete Proposal
+                      </Text>
+                    </Pressable>
+                  )}
+
+                  {/* Voting controls */}
+                  {proposal.status === 'open' && (
+                    <View style={styles.voteContainer}>
+                      <Pressable
+                        style={styles.supportButton}
+                        onPress={() =>
+                          handleVote(proposal._id, 'support')
+                        }
+                      >
+                        <Text style={styles.voteText}>
+                          Support
+                        </Text>
+                      </Pressable>
+
+                      <Pressable
+                        style={styles.opposeButton}
+                        onPress={() =>
+                          handleVote(proposal._id, 'oppose')
+                        }
+                      >
+                        <Text style={styles.voteText}>
+                          Oppose
+                        </Text>
+                      </Pressable>
+                    </View>
+                  )}
+
+                  {/* Comments navigation */}
+                  <Pressable
+                    style={styles.commentsButton}
+                    onPress={() =>
+                      router.push(`/proposal/${proposal._id}`)
+                    }
+                  >
+                    <Text style={styles.commentsText}>
+                      View Proposal & Comments
+                    </Text>
+                  </Pressable>
+                </>
+              )}
             </View>
           ))
         )}
@@ -634,6 +936,48 @@ const styles = StyleSheet.create({
     color: '#2364AA',
     fontWeight: '600',
   },
+  editForm: {
+    marginTop: 14,
+  },
+  editHeading: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#142B50',
+  },
+  editButton: {
+    backgroundColor: '#E8F0FA',
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 14,
+  },
+  editButtonText: {
+    color: '#2364AA',
+    fontWeight: 'bold',
+  },
+  cancelButton: {
+    borderWidth: 1,
+    borderColor: '#DCE3ED',
+    padding: 13,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  cancelText: {
+    color: '#65748B',
+    fontWeight: '600',
+  },
+  deleteButton: {
+    backgroundColor: '#FCE8E8',
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  deleteButtonText: {
+    color: '#B83A3A',
+    fontWeight: 'bold',
+  },
   footer: {
     textAlign: 'center',
     color: '#8995A7',
@@ -641,3 +985,4 @@ const styles = StyleSheet.create({
     marginTop: 25,
   },
 });
+
