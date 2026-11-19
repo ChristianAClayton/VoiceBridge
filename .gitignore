@@ -1,0 +1,45 @@
+
+# Environment files and credentials
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+
+# Python virtual environments
+.venv/
+.venv*/
+**/.venv/
+**/.venv*/
+
+# Firebase private credentials
+firebase-service-account.json
+**/firebase-service-account.json
+
+# Python generated files
+__pycache__/
+*.pyc
+
+# Node dependencies
+node_modules/
+**/node_modules/
+
+# Expo generated files
+.expo/
+**/.expo/
+dist/
+
+# Local test script containing hardcoded credentials
+backend/test_firebase_login.py
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Additional Python virtual environment folders
+**/venv/
+**/.venv*/
+**/Lib/
+**/Scripts/
+**/pyvenv.cfg
+**/site-packages/
