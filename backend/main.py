@@ -146,6 +146,28 @@ def get_user_profile(
 
     return profile
 
+# Retrieve all registered users (admin only).
+@app.get("/users")
+def get_all_users(
+    admin: dict = Depends(verify_admin)
+):
+    users = list(
+        database.users.find(
+            {},
+            {
+                "_id": 0,
+                "uid": 1,
+                "name": 1,
+                "email": 1,
+                "role": 1
+            }
+        ).sort("name", 1)
+    )
+
+    return {
+        "count": len(users),
+        "users": users
+    }
 
 # Create a proposal using the authenticated user's Firebase UID.
 @app.post("/proposals")

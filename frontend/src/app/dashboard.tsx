@@ -406,6 +406,18 @@ export default function DashboardScreen() {
           </Text>
         </Pressable>
 
+        {/* Admin User Management navigation */}
+        {userRole === 'admin' && (
+          <Pressable
+            style={styles.userManagementButton}
+            onPress={() => router.push('/admin-users')}
+          >
+            <Text style={styles.userManagementButtonText}>
+              Manage Registered Users
+            </Text>
+          </Pressable>
+        )}
+
         {/* Proposal submission form */}
         {showForm && (
           <View style={styles.formCard}>
@@ -856,6 +868,18 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: 'bold',
     fontSize: 15,
+  },
+  userManagementButton: {
+    backgroundColor: '#142B50',
+    padding: 13,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: -10,
+    marginBottom: 22,
+  },
+  userManagementButtonText: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
   },
   formCard: {
     backgroundColor: '#FFFFFF',

@@ -12,6 +12,14 @@ export interface Proposal {
   created_at: string;
 }
 
+// Registered user information.
+export interface User {
+  uid: string;
+  name: string;
+  email: string;
+  role: 'student' | 'admin';
+}
+
 // Comment information returned by the backend.
 export interface ProposalComment {
   _id: string;
@@ -171,4 +179,9 @@ export async function updateProposalStatus(
     idToken,
     { status }
   );
+}
+
+// Retrieve all registered users (admin only).
+export async function getAllUsers(idToken: string) {
+  return apiRequest('/users', 'GET', idToken);
 }
