@@ -16,6 +16,7 @@ import { auth } from '../config/firebase';
 import {
   getUserProfile,
   getAllUsers,
+  updateUserRole,
   type User,
 } from '../services/api';
 
@@ -25,6 +26,47 @@ export default function AdminUsersScreen() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [updatingUid, setUpdatingUid] = useState<string | null>(null);
+
+  // Change a registered user's role.
+  const handleRoleChange = async (
+    targetUser: User,
+    newRole: 'student' | 'admin'
+  ) => {
+    const action = newRole === 'admin' ? 'promote' : 'demote';
+
+    const confirmed = window.confirm(
+      `Are you sure you want to ${action} ${targetUser.name || targetUser.email}?`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    const currentUser = auth.currentUser;
+
+    if (!currentUser) {
+      router.replace('/');
+      return;
+    }
+
+    try {
+      setUpdatingUid(targetUser.uid);
+
+      const token = await currentUser.getIdToken();
+
+      await updateUserRole(targetUser.uid, newRole, token);
+
+      const response = await getAllUsers(token);
+      setUsers(response.users || []);
+
+      window.alert('User role updated successfully.');
+    } catch (err: any) {
+      window.alert(err.message || 'Unable to update user role.');
+    } finally {
+      setUpdatingUid(null);
+    }
+  };
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -59,7 +101,7 @@ export default function AdminUsersScreen() {
     });
 
     return unsubscribe;
-  }, []);
+  }, [router]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -76,7 +118,7 @@ export default function AdminUsersScreen() {
         <Text style={styles.title}>User Management</Text>
 
         <Text style={styles.subtitle}>
-          View registered VoiceBridge users.
+          View and manage registered VoiceBridge users.
         </Text>
 
         {loading ? (
@@ -102,6 +144,31 @@ export default function AdminUsersScreen() {
                 <Text style={styles.role}>
                   Role: {item.role}
                 </Text>
+
+                {/* Promote or demote other users. */}
+                {auth.currentUser?.uid !== item.uid && (
+                  <Pressable
+                    style={[
+                      styles.roleButton,
+                      updatingUid === item.uid && styles.disabledButton,
+                    ]}
+                    disabled={updatingUid === item.uid}
+                    onPress={() =>
+                      handleRoleChange(
+                        item,
+                        item.role === 'student' ? 'admin' : 'student'
+                      )
+                    }
+                  >
+                    <Text style={styles.roleButtonText}>
+                      {updatingUid === item.uid
+                        ? 'Updating...'
+                        : item.role === 'student'
+                          ? 'Promote to Administrator'
+                          : 'Demote to Student'}
+                    </Text>
+                  </Pressable>
+                )}
               </View>
             ))}
 
@@ -176,6 +243,20 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#2563EB',
   },
+  roleButton: {
+    backgroundColor: '#142B50',
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 14,
+  },
+  roleButtonText: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
+  },
+  disabledButton: {
+    opacity: 0.6,
+  },
   error: {
     color: '#DC2626',
     fontSize: 16,
@@ -185,3 +266,4 @@ const styles = StyleSheet.create({
     color: '#6B7280',
   },
 });
+

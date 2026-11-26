@@ -27,6 +27,7 @@ import {
   updateProposal,
   deleteProposal,
   updateProposalStatus,
+  getNotifications,
 } from '../services/api';
 
 import type { Proposal } from '../services/api';
@@ -38,6 +39,8 @@ export default function DashboardScreen() {
   const [userRole, setUserRole] = useState('student');
 
   const [proposals, setProposals] = useState<Proposal[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -68,14 +71,22 @@ export default function DashboardScreen() {
     try {
       const token = await user.getIdToken();
 
-      const [profile, proposalData] = await Promise.all([
+      const [profile, proposalData, notificationData] = await Promise.all([
         getUserProfile(token),
         getProposals(),
+        getNotifications(token),
       ]);
 
       setUserName(profile.name || 'Student');
       setUserRole(profile.role || 'student');
       setProposals(proposalData);
+
+      // Count unread notifications.
+      setUnreadCount(
+        notificationData.notifications.filter(
+          (notification) => !notification.is_read
+        ).length
+      );
     } catch (error: any) {
       Alert.alert(
         'Dashboard Error',
@@ -231,7 +242,6 @@ export default function DashboardScreen() {
   };
 
   // Delete a proposal (administrators only).
-  // Browser confirmation is used for Expo web.
   const handleDeleteProposal = async (proposalId: string) => {
     const confirmed = window.confirm(
       'Are you sure you want to delete this proposal? This action cannot be undone.'
@@ -348,7 +358,9 @@ export default function DashboardScreen() {
           <View>
             <Text style={styles.brand}>VoiceBridge</Text>
             <Text style={styles.subtitle}>
-              Student Dashboard
+              {userRole === 'admin'
+                ? 'Administrator Dashboard'
+                : 'Student Dashboard'}
             </Text>
           </View>
 
@@ -372,6 +384,17 @@ export default function DashboardScreen() {
             Your campus. Your ideas. Your voice.
           </Text>
         </View>
+
+        {/* Notifications navigation */}
+        <Pressable
+          style={styles.notificationsButton}
+          onPress={() => router.push('/notifications')}
+        >
+          <Text style={styles.notificationsButtonText}>
+            Notifications
+            {unreadCount > 0 ? ` (${unreadCount} unread)` : ''}
+          </Text>
+        </Pressable>
 
         {/* Dashboard statistics */}
         <View style={styles.statsContainer}>
@@ -834,6 +857,18 @@ const styles = StyleSheet.create({
   welcomeDescription: {
     color: '#D6E1F0',
     marginTop: 8,
+  },
+  notificationsButton: {
+    backgroundColor: '#2364AA',
+    padding: 14,
+    borderRadius: 10,
+    alignItems: 'center',
+    marginBottom: 18,
+  },
+  notificationsButtonText: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
+    fontSize: 14,
   },
   statsContainer: {
     flexDirection: 'row',

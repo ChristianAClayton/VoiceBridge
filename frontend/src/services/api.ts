@@ -29,6 +29,18 @@ export interface ProposalComment {
   created_at: string;
 }
 
+// Notification information returned by the backend.
+export interface Notification {
+  _id: string;
+  recipient_uid: string;
+  type: 'status_update' | 'new_comment';
+  title: string;
+  message: string;
+  proposal_id: string;
+  is_read: boolean;
+  created_at: string;
+}
+
 // Shared function for communicating with FastAPI.
 async function apiRequest(
   endpoint: string,
@@ -166,7 +178,6 @@ export async function deleteProposal(
   );
 }
 
-
 // Update a proposal's status (admin only).
 export async function updateProposalStatus(
   proposalId: string,
@@ -184,4 +195,40 @@ export async function updateProposalStatus(
 // Retrieve all registered users (admin only).
 export async function getAllUsers(idToken: string) {
   return apiRequest('/users', 'GET', idToken);
+}
+
+// Update a registered user's role (admin only).
+export async function updateUserRole(
+  uid: string,
+  role: 'student' | 'admin',
+  idToken: string
+) {
+  return apiRequest(
+    `/users/${uid}/role`,
+    'PUT',
+    idToken,
+    { role }
+  );
+}
+
+// Retrieve notifications for the signed-in user.
+export async function getNotifications(
+  idToken: string
+): Promise<{
+  count: number;
+  notifications: Notification[];
+}> {
+  return apiRequest('/notifications', 'GET', idToken);
+}
+
+// Mark a notification as read.
+export async function markNotificationAsRead(
+  notificationId: string,
+  idToken: string
+) {
+  return apiRequest(
+    `/notifications/${notificationId}/read`,
+    'PUT',
+    idToken
+  );
 }

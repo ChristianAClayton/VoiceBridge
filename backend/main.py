@@ -13,8 +13,6 @@ from pymongo.errors import DuplicateKeyError
 from database import database
 from auth import verify_firebase_token, verify_admin
 from fastapi.middleware.cors import CORSMiddleware
-app = FastAPI()
-
 
 app = FastAPI(
     title="VoiceBridge API",
@@ -37,6 +35,9 @@ app.add_middleware(
 )
 
 
+# ==================================================
+# REQUEST MODELS
+# ==================================================
 
 # Define the information needed to create a proposal.
 class ProposalRequest(BaseModel):
@@ -44,6 +45,8 @@ class ProposalRequest(BaseModel):
     description: str
     category: str
 
+
+# Define the information needed to update a proposal.
 class ProposalUpdateRequest(BaseModel):
     title: str
     description: str
@@ -70,6 +73,40 @@ class CommentRequest(BaseModel):
     comment: str
 
 
+# Define the information needed to change a user's role.
+class UserRoleRequest(BaseModel):
+    role: Literal["student", "admin"]
+
+
+# ==================================================
+# NOTIFICATION HELPER
+# ==================================================
+
+# Create a notification for a user.
+def create_notification(
+    recipient_uid: str,
+    notification_type: str,
+    title: str,
+    message: str,
+    proposal_id: str
+):
+    notification = {
+        "recipient_uid": recipient_uid,
+        "type": notification_type,
+        "title": title,
+        "message": message,
+        "proposal_id": proposal_id,
+        "is_read": False,
+        "created_at": datetime.now(timezone.utc)
+    }
+
+    database.notifications.insert_one(notification)
+
+
+# ==================================================
+# HOME AND HEALTH ENDPOINTS
+# ==================================================
+
 # Home endpoint.
 @app.get("/")
 def home():
@@ -84,6 +121,10 @@ def home():
 def health_check():
     return {"status": "healthy"}
 
+
+# ==================================================
+# AUTHENTICATION ENDPOINTS
+# ==================================================
 
 # Return information about the authenticated Firebase user.
 @app.get("/auth/me")
@@ -128,6 +169,10 @@ def register_user(
     }
 
 
+# ==================================================
+# USER ENDPOINTS
+# ==================================================
+
 # Retrieve the authenticated user's MongoDB profile.
 @app.get("/users/me")
 def get_user_profile(
@@ -145,6 +190,7 @@ def get_user_profile(
         )
 
     return profile
+
 
 # Retrieve all registered users (admin only).
 @app.get("/users")
@@ -168,6 +214,62 @@ def get_all_users(
         "count": len(users),
         "users": users
     }
+
+
+# Update a registered user's role (admin only).
+@app.put("/users/{uid}/role")
+def update_user_role(
+    uid: str,
+    request: UserRoleRequest,
+    admin: dict = Depends(verify_admin)
+):
+    # Prevent administrators from changing their own role.
+    if uid == admin["uid"]:
+        raise HTTPException(
+            status_code=400,
+            detail="You cannot change your own role."
+        )
+
+    # Find the target user.
+    target_user = database.users.find_one({"uid": uid})
+
+    if target_user is None:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found."
+        )
+
+    # Prevent removing the last administrator.
+    if (
+        target_user.get("role") == "admin"
+        and request.role == "student"
+    ):
+        admin_count = database.users.count_documents(
+            {"role": "admin"}
+        )
+
+        if admin_count <= 1:
+            raise HTTPException(
+                status_code=400,
+                detail="You cannot remove the last administrator."
+            )
+
+    # Save the new role.
+    database.users.update_one(
+        {"uid": uid},
+        {"$set": {"role": request.role}}
+    )
+
+    return {
+        "message": "User role updated successfully.",
+        "uid": uid,
+        "role": request.role
+    }
+
+
+# ==================================================
+# PROPOSAL ENDPOINTS
+# ==================================================
 
 # Create a proposal using the authenticated user's Firebase UID.
 @app.post("/proposals")
@@ -227,6 +329,7 @@ def get_proposal(proposal_id: str):
 
     return proposal
 
+
 # Update an existing proposal.
 @app.put("/proposals/{proposal_id}")
 def update_proposal(
@@ -236,7 +339,10 @@ def update_proposal(
 ):
     # Check whether the proposal ID is valid.
     if not ObjectId.is_valid(proposal_id):
-        raise HTTPException(status_code=400, detail="Invalid proposal ID")
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid proposal ID"
+        )
 
     # Find the proposal in the database.
     existing_proposal = database.proposals.find_one({
@@ -244,26 +350,38 @@ def update_proposal(
     })
 
     if existing_proposal is None:
-        raise HTTPException(status_code=404, detail="Proposal not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Proposal not found"
+        )
 
     # Find the user's database profile.
     profile = database.users.find_one({"uid": user["uid"]})
 
     if profile is None:
-        raise HTTPException(status_code=403, detail="User profile not found")
+        raise HTTPException(
+            status_code=403,
+            detail="User profile not found"
+        )
 
     # Check whether the user is an administrator.
     is_admin = profile.get("role") == "admin"
 
     # Students can only edit their own proposals.
-    if not is_admin and existing_proposal.get("creator_id") != user["uid"]:
+    if (
+        not is_admin
+        and existing_proposal.get("creator_id") != user["uid"]
+    ):
         raise HTTPException(
             status_code=403,
             detail="You can only edit your own proposals"
         )
 
     # Students can only edit proposals that are open.
-    if not is_admin and existing_proposal.get("status") != "open":
+    if (
+        not is_admin
+        and existing_proposal.get("status") != "open"
+    ):
         raise HTTPException(
             status_code=403,
             detail="This proposal is no longer open for editing"
@@ -283,6 +401,7 @@ def update_proposal(
 
     return {"message": "Proposal updated successfully"}
 
+
 # Delete a proposal (administrators only).
 @app.delete("/proposals/{proposal_id}")
 def delete_proposal(
@@ -291,7 +410,10 @@ def delete_proposal(
 ):
     # Check whether the proposal ID is valid.
     if not ObjectId.is_valid(proposal_id):
-        raise HTTPException(status_code=400, detail="Invalid proposal ID")
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid proposal ID"
+        )
 
     # Find the proposal.
     existing_proposal = database.proposals.find_one({
@@ -299,7 +421,10 @@ def delete_proposal(
     })
 
     if existing_proposal is None:
-        raise HTTPException(status_code=404, detail="Proposal not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Proposal not found"
+        )
 
     # Delete the proposal.
     database.proposals.delete_one({
@@ -316,7 +441,17 @@ def delete_proposal(
         "proposal_id": proposal_id
     })
 
+    # Delete notifications associated with the proposal.
+    database.notifications.delete_many({
+        "proposal_id": proposal_id
+    })
+
     return {"message": "Proposal deleted successfully"}
+
+
+# ==================================================
+# VOTING ENDPOINTS
+# ==================================================
 
 # Submit a vote using the authenticated Firebase UID.
 @app.post("/proposals/{proposal_id}/vote")
@@ -325,7 +460,6 @@ def submit_vote(
     request: VoteRequest,
     user: dict = Depends(verify_firebase_token)
 ):
-
     if not ObjectId.is_valid(proposal_id):
         raise HTTPException(
             status_code=400,
@@ -407,6 +541,10 @@ def get_results(proposal_id: str):
     }
 
 
+# ==================================================
+# COMMENT ENDPOINTS
+# ==================================================
+
 # Submit a comment on a proposal.
 @app.post("/proposals/{proposal_id}/comments")
 def add_comment(
@@ -414,7 +552,6 @@ def add_comment(
     request: CommentRequest,
     user: dict = Depends(verify_firebase_token)
 ):
-
     if not ObjectId.is_valid(proposal_id):
         raise HTTPException(
             status_code=400,
@@ -439,6 +576,16 @@ def add_comment(
     }
 
     result = database.comments.insert_one(comment)
+
+    # Notify the proposal creator when another user comments.
+    if proposal["creator_id"] != user["uid"]:
+        create_notification(
+            recipient_uid=proposal["creator_id"],
+            notification_type="new_comment",
+            title="New Proposal Comment",
+            message=f'Someone commented on your proposal "{proposal["title"]}".',
+            proposal_id=proposal_id
+        )
 
     return {
         "message": "Comment submitted successfully",
@@ -466,6 +613,10 @@ def get_comments(proposal_id: str):
     return comments
 
 
+# ==================================================
+# PROPOSAL STATUS AND NOTIFICATION ENDPOINTS
+# ==================================================
+
 # Update proposal status (administrator only).
 @app.put("/proposals/{proposal_id}/status")
 def update_proposal_status(
@@ -473,26 +624,98 @@ def update_proposal_status(
     request: StatusRequest,
     admin: dict = Depends(verify_admin)
 ):
-
+    # Check whether the proposal ID is valid.
     if not ObjectId.is_valid(proposal_id):
         raise HTTPException(
             status_code=400,
             detail="Invalid proposal ID"
         )
 
-    result = database.proposals.update_one(
-        {"_id": ObjectId(proposal_id)},
-        {"$set": {"status": request.status}}
+    # Find the proposal before updating its status.
+    proposal = database.proposals.find_one(
+        {"_id": ObjectId(proposal_id)}
     )
 
-    if result.matched_count == 0:
+    if proposal is None:
         raise HTTPException(
             status_code=404,
             detail="Proposal not found"
         )
 
+    # Update the proposal status.
+    database.proposals.update_one(
+        {"_id": ObjectId(proposal_id)},
+        {"$set": {"status": request.status}}
+    )
+
+    # Notify the student who created the proposal.
+    create_notification(
+        recipient_uid=proposal["creator_id"],
+        notification_type="status_update",
+        title="Proposal Status Updated",
+        message=f'Your proposal "{proposal["title"]}" is now {request.status}.',
+        proposal_id=proposal_id
+    )
+
     return {
         "message": "Proposal status updated successfully",
         "proposal_id": proposal_id,
         "status": request.status
+    }
+
+
+# ==================================================
+# NOTIFICATION ENDPOINTS
+# ==================================================
+
+# Retrieve notifications for the authenticated user.
+@app.get("/notifications")
+def get_notifications(
+    user: dict = Depends(verify_firebase_token)
+):
+    notifications = list(
+        database.notifications.find(
+            {"recipient_uid": user["uid"]}
+        ).sort("created_at", -1)
+    )
+
+    for notification in notifications:
+        notification["_id"] = str(notification["_id"])
+
+    return {
+        "count": len(notifications),
+        "notifications": notifications
+    }
+
+
+# Mark a notification as read.
+@app.put("/notifications/{notification_id}/read")
+def mark_notification_as_read(
+    notification_id: str,
+    user: dict = Depends(verify_firebase_token)
+):
+    # Check whether the notification ID is valid.
+    if not ObjectId.is_valid(notification_id):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid notification ID"
+        )
+
+    # Update the notification only if it belongs to this user.
+    result = database.notifications.update_one(
+        {
+            "_id": ObjectId(notification_id),
+            "recipient_uid": user["uid"]
+        },
+        {"$set": {"is_read": True}}
+    )
+
+    if result.matched_count == 0:
+        raise HTTPException(
+            status_code=404,
+            detail="Notification not found"
+        )
+
+    return {
+        "message": "Notification marked as read"
     }
