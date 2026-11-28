@@ -10,11 +10,15 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Image,
 } from 'react-native';
 
 import { loginUser, registerUser } from '../services/auth';
 import { registerProfile, getUserProfile } from '../services/api';
 import { useRouter } from 'expo-router';
+
+// Import the VoiceBridge logo.
+const voiceBridgeLogo = require('../../assets/voicebridge-vb.png');
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -86,9 +90,12 @@ export default function HomeScreen() {
         >
           {/* VoiceBridge logo and introduction */}
           <View style={styles.logoContainer}>
-            <View style={styles.logoCircle}>
-              <Text style={styles.logoText}>VB</Text>
-            </View>
+            <Image
+              source={voiceBridgeLogo}
+              style={styles.logo}
+              resizeMode="contain"
+              accessibilityLabel="VoiceBridge VB bridge logo"
+            />
 
             <Text style={styles.appName}>VoiceBridge</Text>
 
@@ -220,20 +227,10 @@ const styles = StyleSheet.create({
     marginBottom: 35,
   },
 
-  logoCircle: {
-    width: 75,
-    height: 75,
-    borderRadius: 22,
-    backgroundColor: '#700000',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-
-  logoText: {
-    color: '#FFFFFF',
-    fontSize: 27,
-    fontWeight: 'bold',
+  logo: {
+    width: 180,
+    height: 180,
+    marginBottom: 8,
   },
 
   appName: {

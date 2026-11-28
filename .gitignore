@@ -43,3 +43,25 @@ Thumbs.db
 **/Scripts/
 **/pyvenv.cfg
 **/site-packages/
+
+# Python environments and installed packages
+backend/Lib/
+backend/Scripts/
+backend/.venv/
+backend/.venv311/
+backend/pyvenv.cfg
+**/site-packages/
+**/__pycache__/
+*.pyc
+
+# Frontend dependencies and generated files
+frontend/node_modules/
+frontend/.expo/
+
+# Environment variables and private credentials
+.env
+.env.*
+**/.env
+**/.env.*
+backend/firebase-service-account.json
+backend/test_firebase_login.py

@@ -11,6 +11,7 @@ import {
   RefreshControl,
   TextInput,
   Alert,
+  Image,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -32,6 +33,9 @@ import {
 } from '../services/api';
 
 import type { Proposal } from '../services/api';
+
+// VoiceBridge VB logo.
+const voiceBridgeLogo = require('../../assets/voicebridge-vb.png');
 
 export default function DashboardScreen() {
   const router = useRouter();
@@ -806,12 +810,21 @@ export default function DashboardScreen() {
               if (menuOpen) setMenuOpen(false);
             }}
           >
-            <Text style={styles.brand}>VoiceBridge</Text>
-            <Text style={styles.subtitle}>
-              {userRole === 'admin'
-                ? 'Administrator Dashboard'
-                : 'Student Dashboard'}
-            </Text>
+            <Image
+              source={voiceBridgeLogo}
+              style={styles.headerLogo}
+              resizeMode="contain"
+              accessibilityLabel="VoiceBridge logo"
+            />
+
+            <View style={styles.headerTextContainer}>
+              <Text style={styles.brand}>VoiceBridge</Text>
+              <Text style={styles.subtitle}>
+                {userRole === 'admin'
+                  ? 'Administrator Dashboard'
+                  : 'Student Dashboard'}
+              </Text>
+            </View>
           </Pressable>
 
           <View style={styles.menuContainer}>
@@ -952,6 +965,18 @@ const styles = StyleSheet.create({
   },
 
   headerBrandArea: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+
+  headerLogo: {
+    width: 48,
+    height: 48,
+  },
+
+  headerTextContainer: {
     flex: 1,
   },
 

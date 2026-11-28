@@ -53,30 +53,78 @@ async function apiRequest(
   method: string = 'GET',
   idToken?: string,
   body?: object
-) {
+): Promise<any> {
   if (!API_URL) {
-    throw new Error('Backend API URL is not configured.');
+    throw new Error(
+      'Backend API URL is not configured. Check your frontend .env file.'
+    );
   }
 
+  // Remove trailing slashes from the backend URL.
+  const baseUrl = API_URL.replace(/\/+$/, '');
+
+  // Prepare request headers.
   const headers: Record<string, string> = {
+    Accept: 'application/json',
     'Content-Type': 'application/json',
   };
 
+  // Attach Firebase authentication token when provided.
   if (idToken) {
     headers.Authorization = `Bearer ${idToken}`;
   }
 
-  const response = await fetch(`${API_URL}${endpoint}`, {
-    method,
-    headers,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let response: Response;
 
-  const data = await response.json();
+  try {
+    response = await fetch(`${baseUrl}${endpoint}`, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch (error) {
+    throw new Error(
+      `Unable to connect to VoiceBridge backend. Check your internet connection and backend URL. ${
+        error instanceof Error ? error.message : ''
+      }`
+    );
+  }
 
+  // Read response as text first to prevent JSON parsing crashes.
+  const responseText = await response.text();
+
+  // Handle empty responses.
+  if (!responseText.trim()) {
+    if (!response.ok) {
+      throw new Error(
+        `Backend request failed. HTTP ${response.status}: ${response.statusText}`
+      );
+    }
+
+    return null;
+  }
+
+  // Convert response text into JSON.
+  let data: any;
+
+  try {
+    data = JSON.parse(responseText);
+  } catch {
+    const preview = responseText.substring(0, 300);
+
+    throw new Error(
+      `Backend returned an invalid JSON response. HTTP ${response.status}. ` +
+      `Content-Type: ${response.headers.get('content-type') || 'unknown'}. ` +
+      `Response: ${preview}`
+    );
+  }
+
+  // Handle unsuccessful HTTP responses.
   if (!response.ok) {
     throw new Error(
-      data.detail || 'Something went wrong. Please try again.'
+      data?.detail ||
+      data?.message ||
+      `Backend request failed. HTTP ${response.status}.`
     );
   }
 
@@ -84,12 +132,17 @@ async function apiRequest(
 }
 
 // Register a new user profile in the VoiceBridge backend.
-export async function registerProfile(name: string, idToken: string) {
+export async function registerProfile(
+  name: string,
+  idToken: string
+) {
   return apiRequest('/auth/register', 'POST', idToken, { name });
 }
 
 // Retrieve the signed-in user's profile.
-export async function getUserProfile(idToken: string): Promise<User> {
+export async function getUserProfile(
+  idToken: string
+): Promise<User> {
   return apiRequest('/users/me', 'GET', idToken);
 }
 
@@ -131,7 +184,9 @@ export async function getProposals(): Promise<Proposal[]> {
 }
 
 // Retrieve one proposal.
-export async function getProposal(proposalId: string): Promise<Proposal> {
+export async function getProposal(
+  proposalId: string
+): Promise<Proposal> {
   return apiRequest(`/proposals/${proposalId}`);
 }
 
@@ -157,11 +212,16 @@ export async function updateProposal(
   category: string,
   idToken: string
 ) {
-  return apiRequest(`/proposals/${proposalId}`, 'PUT', idToken, {
-    title,
-    description,
-    category,
-  });
+  return apiRequest(
+    `/proposals/${proposalId}`,
+    'PUT',
+    idToken,
+    {
+      title,
+      description,
+      category,
+    }
+  );
 }
 
 // Submit a support or oppose vote.
@@ -179,7 +239,9 @@ export async function submitVote(
 }
 
 // Retrieve voting results.
-export async function getProposalResults(proposalId: string) {
+export async function getProposalResults(
+  proposalId: string
+) {
   return apiRequest(`/proposals/${proposalId}/results`);
 }
 
@@ -231,7 +293,9 @@ export async function updateProposalStatus(
 }
 
 // Retrieve all registered users (admin only).
-export async function getAllUsers(idToken: string) {
+export async function getAllUsers(
+  idToken: string
+) {
   return apiRequest('/users', 'GET', idToken);
 }
 
