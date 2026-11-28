@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
   TextInput,
   Alert,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { onAuthStateChanged } from 'firebase/auth';
 
@@ -34,12 +35,17 @@ import type { Proposal } from '../services/api';
 
 export default function DashboardScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   const [userName, setUserName] = useState('Student');
   const [userRole, setUserRole] = useState('student');
 
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [showHeader, setShowHeader] = useState(true);
+
+  const lastScrollY = useRef(0);
 
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -356,9 +362,31 @@ export default function DashboardScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
+      {/* Main dashboard content. */}
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingTop: insets.top + 90 },
+        ]}
+        scrollEventThrottle={16}
+        onScroll={(event) => {
+          const currentScrollY = event.nativeEvent.contentOffset.y;
+          const difference = currentScrollY - lastScrollY.current;
+
+          // Hide the header while scrolling down.
+          if (difference > 8 && currentScrollY > 40) {
+            setShowHeader(false);
+            setMenuOpen(false);
+          }
+
+          // Bring the header back while scrolling up.
+          if (difference < -8) {
+            setShowHeader(true);
+          }
+
+          lastScrollY.current = currentScrollY;
+        }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -367,25 +395,6 @@ export default function DashboardScreen() {
           />
         }
       >
-        {/* Dashboard header */}
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.brand}>VoiceBridge</Text>
-            <Text style={styles.subtitle}>
-              {userRole === 'admin'
-                ? 'Administrator Dashboard'
-                : 'Student Dashboard'}
-            </Text>
-          </View>
-
-          <Pressable
-            style={styles.logoutButton}
-            onPress={handleLogout}
-          >
-            <Text style={styles.logoutText}>Sign Out</Text>
-          </Pressable>
-        </View>
-
         {/* Welcome section */}
         <View style={styles.welcomeCard}>
           <Text style={styles.welcomeLabel}>WELCOME BACK</Text>
@@ -398,17 +407,6 @@ export default function DashboardScreen() {
             Your campus. Your ideas. Your voice.
           </Text>
         </View>
-
-        {/* Notifications navigation */}
-        <Pressable
-          style={styles.notificationsButton}
-          onPress={() => router.push('/notifications')}
-        >
-          <Text style={styles.notificationsButtonText}>
-            Notifications
-            {unreadCount > 0 ? ` (${unreadCount} unread)` : ''}
-          </Text>
-        </Pressable>
 
         {/* Dashboard statistics - administrators only */}
         {userRole === 'admin' && (
@@ -431,30 +429,6 @@ export default function DashboardScreen() {
               </Text>
             </View>
           </View>
-        )}
-
-        {/* Create proposal button */}
-        <Pressable
-          style={styles.createButton}
-          onPress={() => setShowForm(!showForm)}
-        >
-          <Text style={styles.createButtonText}>
-            {showForm
-              ? 'Close Proposal Form'
-              : '+ Submit a Proposal'}
-          </Text>
-        </Pressable>
-
-        {/* Admin User Management navigation */}
-        {userRole === 'admin' && (
-          <Pressable
-            style={styles.userManagementButton}
-            onPress={() => router.push('/admin-users')}
-          >
-            <Text style={styles.userManagementButtonText}>
-              Manage Registered Users
-            </Text>
-          </Pressable>
         )}
 
         {/* Proposal submission form */}
@@ -807,7 +781,132 @@ export default function DashboardScreen() {
           VoiceBridge | Connecting Students and Administration
         </Text>
       </ScrollView>
-    </SafeAreaView>
+
+      {/* Tap anywhere outside the open menu to dismiss it. */}
+      {menuOpen && (
+        <Pressable
+          style={styles.menuBackdrop}
+          onPress={() => setMenuOpen(false)}
+          accessibilityRole="button"
+          accessibilityLabel="Close menu"
+        />
+      )}
+
+      {/* Fixed header adjusted for the iPhone safe area. */}
+      {showHeader && (
+        <View
+          style={[
+            styles.fixedHeader,
+            { top: insets.top },
+          ]}
+        >
+          <Pressable
+            style={styles.headerBrandArea}
+            onPress={() => {
+              if (menuOpen) setMenuOpen(false);
+            }}
+          >
+            <Text style={styles.brand}>VoiceBridge</Text>
+            <Text style={styles.subtitle}>
+              {userRole === 'admin'
+                ? 'Administrator Dashboard'
+                : 'Student Dashboard'}
+            </Text>
+          </Pressable>
+
+          <View style={styles.menuContainer}>
+            <Pressable
+              style={styles.menuButton}
+              onPress={() => setMenuOpen((previous) => !previous)}
+              accessibilityRole="button"
+              accessibilityLabel="Open menu"
+              accessibilityState={{ expanded: menuOpen }}
+            >
+              <Text style={styles.menuIcon}>☰</Text>
+            </Pressable>
+
+            {menuOpen && (
+              <View style={styles.menuDropdown}>
+                <Pressable
+                  style={styles.menuItem}
+                  onPress={() => {
+                    setMenuOpen(false);
+                    router.push('/notifications');
+                  }}
+                >
+                  <Text style={styles.menuItemText}>
+                    Notifications
+                    {unreadCount > 0 ? ` (${unreadCount} unread)` : ''}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  style={styles.menuItem}
+                  onPress={() => {
+                    setMenuOpen(false);
+                    router.push('/profile');
+                  }}
+                >
+                  <Text style={styles.menuItemText}>My Profile</Text>
+                </Pressable>
+
+                <Pressable
+                  style={styles.menuItem}
+                  onPress={() => {
+                    setMenuOpen(false);
+                    router.push('/settings');
+                  }}
+                >
+                  <Text style={styles.menuItemText}>Settings</Text>
+                </Pressable>
+
+                {userRole === 'admin' && (
+                  <Pressable
+                    style={styles.menuItem}
+                    onPress={() => {
+                      setMenuOpen(false);
+                      router.push('/admin-users');
+                    }}
+                  >
+                    <Text style={styles.menuItemText}>Manage Users</Text>
+                  </Pressable>
+                )}
+
+                <Pressable
+                  style={[styles.menuItem, styles.lastMenuItem]}
+                  onPress={() => {
+                    setMenuOpen(false);
+                    handleLogout();
+                  }}
+                >
+                  <Text style={styles.menuItemText}>Sign Out</Text>
+                </Pressable>
+              </View>
+            )}
+          </View>
+        </View>
+      )}
+
+      {/* Floating square button for creating a proposal. */}
+      <Pressable
+        style={[
+          styles.floatingCreateButton,
+          { bottom: Math.max(insets.bottom, 24) },
+        ]}
+        onPress={() => {
+          setShowForm((previous) => !previous);
+          setMenuOpen(false);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={
+          showForm ? 'Close proposal form' : 'Create proposal'
+        }
+      >
+        <Text style={styles.floatingCreateButtonText}>
+          {showForm ? '×' : '+'}
+        </Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -832,14 +931,63 @@ const styles = StyleSheet.create({
 
   scrollContent: {
     padding: 20,
-    paddingBottom: 40,
+    paddingBottom: 115,
   },
 
-  header: {
+  fixedHeader: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    zIndex: 30,
+    elevation: 30,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 22,
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 12,
+    backgroundColor: '#F5EBD8',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5D8C4',
+  },
+
+  headerBrandArea: {
+    flex: 1,
+  },
+
+  menuBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 25,
+    backgroundColor: 'transparent',
+  },
+
+  floatingCreateButton: {
+    position: 'absolute',
+    right: 22,
+    zIndex: 15,
+    elevation: 15,
+    width: 62,
+    height: 62,
+    borderRadius: 13,
+    backgroundColor: '#700000',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 5,
+  },
+
+  floatingCreateButtonText: {
+    color: '#FFFFFF',
+    fontSize: 38,
+    lineHeight: 42,
+    fontWeight: '400',
+    textAlign: 'center',
   },
 
   brand: {
@@ -853,17 +1001,60 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
 
-  logoutButton: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 9,
-    borderWidth: 1,
-    borderColor: '#700000',
+  // Hamburger menu styles.
+  menuContainer: {
+    position: 'relative',
+    zIndex: 40,
+    elevation: 40,
   },
 
-  logoutText: {
+  menuButton: {
+    backgroundColor: '#700000',
+    width: 46,
+    height: 46,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  menuIcon: {
+    color: '#FFFFFF',
+    fontSize: 27,
+    fontWeight: 'bold',
+  },
+
+  menuDropdown: {
+    position: 'absolute',
+    top: 54,
+    right: 0,
+    width: 205,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E5D8C4',
+    paddingVertical: 5,
+    zIndex: 41,
+    elevation: 41,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 5,
+  },
+
+  menuItem: {
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F5EBD8',
+  },
+
+  lastMenuItem: {
+    borderBottomWidth: 0,
+  },
+
+  menuItemText: {
     color: '#700000',
+    fontSize: 15,
     fontWeight: '600',
   },
 
@@ -893,20 +1084,6 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
 
-  notificationsButton: {
-    backgroundColor: '#700000',
-    padding: 14,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginBottom: 18,
-  },
-
-  notificationsButtonText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-
   statsContainer: {
     flexDirection: 'row',
     gap: 12,
@@ -933,34 +1110,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#700000',
     marginTop: 5,
-  },
-
-  createButton: {
-    backgroundColor: '#700000',
-    padding: 16,
-    borderRadius: 11,
-    alignItems: 'center',
-    marginBottom: 22,
-  },
-
-  createButtonText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-    fontSize: 15,
-  },
-
-  userManagementButton: {
-    backgroundColor: '#4A0000',
-    padding: 13,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: -10,
-    marginBottom: 22,
-  },
-
-  userManagementButtonText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
   },
 
   formCard: {
