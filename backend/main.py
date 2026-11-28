@@ -78,6 +78,17 @@ class UserRoleRequest(BaseModel):
     role: Literal["student", "admin"]
 
 
+# Define the account information a user can update.
+class UserProfileUpdateRequest(BaseModel):
+    name: str
+
+
+# Define notification preferences for the signed-in user.
+class NotificationPreferencesRequest(BaseModel):
+    status_updates: bool = True
+    new_comments: bool = True
+
+
 # ==================================================
 # NOTIFICATION HELPER
 # ==================================================
@@ -90,6 +101,19 @@ def create_notification(
     message: str,
     proposal_id: str
 ):
+    # Check the recipient's saved notification preferences.
+    recipient = database.users.find_one({"uid": recipient_uid}) or {}
+    preferences = recipient.get("notification_preferences", {})
+
+    preference_key = {
+        "status_update": "status_updates",
+        "new_comment": "new_comments"
+    }.get(notification_type)
+
+    # Missing preferences default to enabled for existing users.
+    if preference_key and preferences.get(preference_key, True) is False:
+        return
+
     notification = {
         "recipient_uid": recipient_uid,
         "type": notification_type,
@@ -189,7 +213,115 @@ def get_user_profile(
             detail="User profile not found. Please register first."
         )
 
+    # Return default preferences for accounts created before settings existed.
+    profile.setdefault(
+        "notification_preferences",
+        {
+            "status_updates": True,
+            "new_comments": True
+        }
+    )
+
     return profile
+
+
+# Update the authenticated user's account information.
+@app.put("/users/me")
+def update_user_profile(
+    request: UserProfileUpdateRequest,
+    user: dict = Depends(verify_firebase_token)
+):
+    # Remove extra whitespace and validate the submitted name.
+    cleaned_name = request.name.strip()
+
+    if not cleaned_name:
+        raise HTTPException(
+            status_code=400,
+            detail="Name cannot be empty."
+        )
+
+    if len(cleaned_name) > 100:
+        raise HTTPException(
+            status_code=400,
+            detail="Name cannot be longer than 100 characters."
+        )
+
+    # Update only the authenticated user's profile.
+    result = database.users.update_one(
+        {"uid": user["uid"]},
+        {"$set": {"name": cleaned_name}}
+    )
+
+    if result.matched_count == 0:
+        raise HTTPException(
+            status_code=404,
+            detail="User profile not found. Please register first."
+        )
+
+    return {
+        "message": "Account information updated successfully.",
+        "name": cleaned_name
+    }
+
+
+# Retrieve notification preferences for the authenticated user.
+@app.get("/users/me/notification-preferences")
+def get_notification_preferences(
+    user: dict = Depends(verify_firebase_token)
+):
+    profile = database.users.find_one(
+        {"uid": user["uid"]},
+        {"_id": 0, "notification_preferences": 1}
+    )
+
+    if profile is None:
+        raise HTTPException(
+            status_code=404,
+            detail="User profile not found. Please register first."
+        )
+
+    preferences = profile.get(
+        "notification_preferences",
+        {
+            "status_updates": True,
+            "new_comments": True
+        }
+    )
+
+    return preferences
+
+
+# Save notification preferences for the authenticated user.
+@app.put("/users/me/notification-preferences")
+def update_notification_preferences(
+    request: NotificationPreferencesRequest,
+    user: dict = Depends(verify_firebase_token)
+):
+    result = database.users.update_one(
+        {"uid": user["uid"]},
+        {
+            "$set": {
+                "notification_preferences": {
+                    "status_updates": request.status_updates,
+                    "new_comments": request.new_comments
+                }
+            }
+        }
+    )
+
+    if result.matched_count == 0:
+        raise HTTPException(
+            status_code=404,
+            detail="User profile not found. Please register first."
+        )
+
+    return {
+        "message": "Notification preferences saved successfully.",
+        "notification_preferences": {
+            "status_updates": request.status_updates,
+            "new_comments": request.new_comments
+        }
+    }
 
 
 # Retrieve all registered users (admin only).

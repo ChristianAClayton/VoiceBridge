@@ -41,6 +41,12 @@ export interface Notification {
   created_at: string;
 }
 
+// Notification preferences.
+export interface NotificationPreferences {
+  status_updates: boolean;
+  new_comments: boolean;
+}
+
 // Shared function for communicating with FastAPI.
 async function apiRequest(
   endpoint: string,
@@ -83,8 +89,40 @@ export async function registerProfile(name: string, idToken: string) {
 }
 
 // Retrieve the signed-in user's profile.
-export async function getUserProfile(idToken: string) {
+export async function getUserProfile(idToken: string): Promise<User> {
   return apiRequest('/users/me', 'GET', idToken);
+}
+
+// Update the signed-in user's account name.
+export async function updateUserProfile(
+  name: string,
+  idToken: string
+) {
+  return apiRequest('/users/me', 'PUT', idToken, { name });
+}
+
+// Retrieve notification preferences.
+export async function getNotificationPreferences(
+  idToken: string
+): Promise<NotificationPreferences> {
+  return apiRequest(
+    '/users/me/notification-preferences',
+    'GET',
+    idToken
+  );
+}
+
+// Save notification preferences.
+export async function updateNotificationPreferences(
+  preferences: NotificationPreferences,
+  idToken: string
+) {
+  return apiRequest(
+    '/users/me/notification-preferences',
+    'PUT',
+    idToken,
+    preferences
+  );
 }
 
 // Retrieve all campus proposals.
