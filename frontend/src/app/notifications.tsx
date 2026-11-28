@@ -133,6 +133,8 @@ export default function NotificationsScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
+            tintColor="#700000"
+            colors={['#700000']}
           />
         }
       >
@@ -151,7 +153,7 @@ export default function NotificationsScreen() {
         {loading ? (
           <ActivityIndicator
             size="large"
-            color="#2364AA"
+            color="#700000"
             style={styles.loader}
           />
         ) : notifications.length === 0 ? (
@@ -239,10 +241,11 @@ export default function NotificationsScreen() {
   );
 }
 
+// VoiceBridge dark red, white, and cream styling.
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F4F6F9',
+    backgroundColor: '#F5EBD8',
   },
   scrollContent: {
     padding: 20,
@@ -254,15 +257,15 @@ const styles = StyleSheet.create({
   heading: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#1B263B',
+    color: '#700000',
     marginBottom: 6,
   },
   subtitle: {
     fontSize: 14,
-    color: '#64748B',
+    color: '#6D5A50',
   },
   summaryCard: {
-    backgroundColor: '#2364AA',
+    backgroundColor: '#700000',
     padding: 20,
     borderRadius: 12,
     alignItems: 'center',
@@ -285,18 +288,20 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     padding: 25,
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E8D9C2',
     alignItems: 'center',
     marginTop: 10,
   },
   emptyTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#1B263B',
+    color: '#700000',
     marginBottom: 8,
   },
   emptyMessage: {
     fontSize: 14,
-    color: '#64748B',
+    color: '#6D5A50',
     textAlign: 'center',
     lineHeight: 21,
   },
@@ -308,11 +313,11 @@ const styles = StyleSheet.create({
     padding: 18,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E8D9C2',
   },
   unreadCard: {
     borderLeftWidth: 5,
-    borderLeftColor: '#2364AA',
+    borderLeftColor: '#700000',
   },
   notificationHeader: {
     flexDirection: 'row',
@@ -325,32 +330,32 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 17,
     fontWeight: 'bold',
-    color: '#1B263B',
+    color: '#4A0000',
   },
   unreadBadge: {
-    backgroundColor: '#E0EDFF',
+    backgroundColor: '#F5EBD8',
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 12,
   },
   unreadBadgeText: {
-    color: '#2364AA',
+    color: '#700000',
     fontSize: 10,
     fontWeight: 'bold',
   },
   notificationMessage: {
     fontSize: 14,
-    color: '#475569',
+    color: '#6D5A50',
     lineHeight: 21,
     marginBottom: 12,
   },
   dateText: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#8A7568',
     marginBottom: 12,
   },
   markReadButton: {
-    backgroundColor: '#2364AA',
+    backgroundColor: '#700000',
     padding: 11,
     borderRadius: 8,
     alignItems: 'center',
@@ -364,16 +369,16 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   readText: {
-    color: '#64748B',
+    color: '#6D5A50',
     fontSize: 13,
     fontWeight: '600',
   },
   checkmark: {
-    color: '#16A34A',
+    color: '#700000',
     fontWeight: 'bold',
   },
   backButton: {
-    backgroundColor: '#1B263B',
+    backgroundColor: '#4A0000',
     padding: 15,
     borderRadius: 10,
     alignItems: 'center',

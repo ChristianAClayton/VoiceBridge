@@ -65,7 +65,6 @@ export default function HomeScreen() {
         // Verify the user's profile through the backend.
         await getUserProfile(idToken);
 
-        
         router.replace('/dashboard');
       }
     } catch (error: any) {
@@ -118,7 +117,7 @@ export default function HomeScreen() {
                 <TextInput
                   style={styles.input}
                   placeholder="Enter your full name"
-                  placeholderTextColor="#8A94A6"
+                  placeholderTextColor="#8A7568"
                   value={name}
                   onChangeText={setName}
                 />
@@ -131,7 +130,7 @@ export default function HomeScreen() {
             <TextInput
               style={styles.input}
               placeholder="Enter your school email"
-              placeholderTextColor="#8A94A6"
+              placeholderTextColor="#8A7568"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
@@ -145,7 +144,7 @@ export default function HomeScreen() {
             <TextInput
               style={styles.input}
               placeholder="Enter your password"
-              placeholderTextColor="#8A94A6"
+              placeholderTextColor="#8A7568"
               secureTextEntry
               value={password}
               onChangeText={setPassword}
@@ -198,11 +197,11 @@ export default function HomeScreen() {
   );
 }
 
-// VoiceBridge screen styling.
+// VoiceBridge dark red, white, and cream styling.
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F4F7FC',
+    backgroundColor: '#F5EBD8',
   },
 
   keyboardView: {
@@ -225,7 +224,7 @@ const styles = StyleSheet.create({
     width: 75,
     height: 75,
     borderRadius: 22,
-    backgroundColor: '#142B50',
+    backgroundColor: '#700000',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 14,
@@ -240,12 +239,12 @@ const styles = StyleSheet.create({
   appName: {
     fontSize: 32,
     fontWeight: 'bold',
-    color: '#142B50',
+    color: '#700000',
   },
 
   tagline: {
     fontSize: 13,
-    color: '#65748B',
+    color: '#6D5A50',
     marginTop: 7,
     textAlign: 'center',
   },
@@ -254,9 +253,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     padding: 25,
     borderRadius: 18,
-    shadowColor: '#000000',
+    borderWidth: 1,
+    borderColor: '#E8D9C2',
+    shadowColor: '#4A0000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
+    shadowOpacity: 0.12,
     shadowRadius: 10,
     elevation: 4,
   },
@@ -264,13 +265,13 @@ const styles = StyleSheet.create({
   heading: {
     fontSize: 25,
     fontWeight: 'bold',
-    color: '#142B50',
+    color: '#700000',
     marginBottom: 8,
   },
 
   description: {
     fontSize: 14,
-    color: '#65748B',
+    color: '#6D5A50',
     lineHeight: 21,
     marginBottom: 25,
   },
@@ -278,25 +279,25 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#263750',
+    color: '#4A0000',
     marginBottom: 8,
   },
 
   input: {
     height: 50,
     borderWidth: 1,
-    borderColor: '#DCE3ED',
+    borderColor: '#E3D5C1',
     borderRadius: 10,
     paddingHorizontal: 14,
     fontSize: 15,
-    color: '#142B50',
+    color: '#4A0000',
     marginBottom: 20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#FFFCF7',
   },
 
   primaryButton: {
     height: 52,
-    backgroundColor: '#142B50',
+    backgroundColor: '#700000',
     borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
@@ -321,19 +322,19 @@ const styles = StyleSheet.create({
   },
 
   switchText: {
-    color: '#65748B',
+    color: '#6D5A50',
     fontSize: 14,
   },
 
   switchLink: {
-    color: '#2364AA',
+    color: '#700000',
     fontSize: 14,
     fontWeight: 'bold',
   },
 
   footer: {
     textAlign: 'center',
-    color: '#8995A7',
+    color: '#6D5A50',
     fontSize: 12,
     marginTop: 30,
   },

@@ -8,6 +8,8 @@ import {
   SafeAreaView,
   ScrollView,
   ActivityIndicator,
+  Alert,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -34,10 +36,33 @@ export default function AdminUsersScreen() {
     newRole: 'student' | 'admin'
   ) => {
     const action = newRole === 'admin' ? 'promote' : 'demote';
+    const userName = targetUser.name || targetUser.email;
 
-    const confirmed = window.confirm(
-      `Are you sure you want to ${action} ${targetUser.name || targetUser.email}?`
-    );
+    const confirmed = await new Promise<boolean>((resolve) => {
+      if (Platform.OS === 'web') {
+        resolve(
+          window.confirm(
+            `Are you sure you want to ${action} ${userName}?`
+          )
+        );
+      } else {
+        Alert.alert(
+          'Confirm Role Change',
+          `Are you sure you want to ${action} ${userName}?`,
+          [
+            {
+              text: 'Cancel',
+              style: 'cancel',
+              onPress: () => resolve(false),
+            },
+            {
+              text: 'Confirm',
+              onPress: () => resolve(true),
+            },
+          ]
+        );
+      }
+    });
 
     if (!confirmed) {
       return;
@@ -60,9 +85,20 @@ export default function AdminUsersScreen() {
       const response = await getAllUsers(token);
       setUsers(response.users || []);
 
-      window.alert('User role updated successfully.');
+      if (Platform.OS === 'web') {
+        window.alert('User role updated successfully.');
+      } else {
+        Alert.alert('Success', 'User role updated successfully.');
+      }
     } catch (err: any) {
-      window.alert(err.message || 'Unable to update user role.');
+      if (Platform.OS === 'web') {
+        window.alert(err.message || 'Unable to update user role.');
+      } else {
+        Alert.alert(
+          'Error',
+          err.message || 'Unable to update user role.'
+        );
+      }
     } finally {
       setUpdatingUid(null);
     }
@@ -122,14 +158,23 @@ export default function AdminUsersScreen() {
         </Text>
 
         {loading ? (
-          <ActivityIndicator size="large" color="#2563EB" />
+          <ActivityIndicator
+            size="large"
+            color="#700000"
+            style={styles.loader}
+          />
         ) : error ? (
           <Text style={styles.error}>{error}</Text>
         ) : (
           <>
-            <Text style={styles.count}>
-              Registered Users: {users.length}
-            </Text>
+            <View style={styles.countCard}>
+              <Text style={styles.countNumber}>
+                {users.length}
+              </Text>
+              <Text style={styles.countLabel}>
+                Registered Users
+              </Text>
+            </View>
 
             {users.map((item) => (
               <View key={item.uid} style={styles.userCard}>
@@ -141,9 +186,14 @@ export default function AdminUsersScreen() {
                   {item.email}
                 </Text>
 
-                <Text style={styles.role}>
-                  Role: {item.role}
-                </Text>
+                <View style={styles.roleContainer}>
+                  <Text style={styles.roleLabel}>Role:</Text>
+                  <Text style={styles.role}>
+                    {item.role === 'admin'
+                      ? 'Administrator'
+                      : 'Student'}
+                  </Text>
+                </View>
 
                 {/* Promote or demote other users. */}
                 {auth.currentUser?.uid !== item.uid && (
@@ -169,6 +219,12 @@ export default function AdminUsersScreen() {
                     </Text>
                   </Pressable>
                 )}
+
+                {auth.currentUser?.uid === item.uid && (
+                  <Text style={styles.currentUserLabel}>
+                    Your Account
+                  </Text>
+                )}
               </View>
             ))}
 
@@ -184,16 +240,18 @@ export default function AdminUsersScreen() {
   );
 }
 
+// VoiceBridge dark red, white, and cream styling.
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: '#F5EBD8',
   },
   content: {
     padding: 20,
+    paddingBottom: 40,
   },
   backButton: {
-    backgroundColor: '#374151',
+    backgroundColor: '#4A0000',
     padding: 12,
     borderRadius: 8,
     alignSelf: 'flex-start',
@@ -207,44 +265,65 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: 'bold',
     marginBottom: 8,
-    color: '#111827',
+    color: '#700000',
   },
   subtitle: {
     fontSize: 16,
-    color: '#6B7280',
+    color: '#6D5A50',
     marginBottom: 20,
   },
-  count: {
-    fontSize: 18,
+  countCard: {
+    backgroundColor: '#700000',
+    padding: 18,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  countNumber: {
+    fontSize: 30,
     fontWeight: 'bold',
-    marginBottom: 15,
+    color: '#FFFFFF',
+  },
+  countLabel: {
+    fontSize: 14,
+    color: '#FFFFFF',
+    marginTop: 4,
   },
   userCard: {
     backgroundColor: '#FFFFFF',
     padding: 18,
-    borderRadius: 10,
-    marginBottom: 12,
+    borderRadius: 12,
+    marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: '#E8D9C2',
   },
   userName: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#111827',
+    color: '#4A0000',
     marginBottom: 5,
   },
   userEmail: {
     fontSize: 14,
-    color: '#4B5563',
-    marginBottom: 8,
+    color: '#6D5A50',
+    marginBottom: 12,
+  },
+  roleContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  roleLabel: {
+    fontSize: 14,
+    color: '#6D5A50',
   },
   role: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#2563EB',
+    color: '#700000',
   },
   roleButton: {
-    backgroundColor: '#142B50',
+    backgroundColor: '#700000',
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
@@ -254,16 +333,25 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: 'bold',
   },
+  currentUserLabel: {
+    color: '#6D5A50',
+    fontSize: 12,
+    fontWeight: 'bold',
+    marginTop: 14,
+  },
   disabledButton: {
     opacity: 0.6,
   },
+  loader: {
+    marginTop: 30,
+  },
   error: {
-    color: '#DC2626',
+    color: '#A00000',
     fontSize: 16,
   },
   empty: {
     fontSize: 15,
-    color: '#6B7280',
+    color: '#6D5A50',
   },
 });
 

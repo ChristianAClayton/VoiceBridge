@@ -243,34 +243,43 @@ export default function DashboardScreen() {
 
   // Delete a proposal (administrators only).
   const handleDeleteProposal = async (proposalId: string) => {
-    const confirmed = window.confirm(
-      'Are you sure you want to delete this proposal? This action cannot be undone.'
+    Alert.alert(
+      'Delete Proposal',
+      'Are you sure you want to delete this proposal? This action cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            const user = auth.currentUser;
+
+            if (!user) {
+              router.replace('/');
+              return;
+            }
+
+            try {
+              const token = await user.getIdToken();
+
+              await deleteProposal(proposalId, token);
+
+              await loadDashboard();
+
+              Alert.alert(
+                'Success',
+                'The proposal has been deleted successfully.'
+              );
+            } catch (error: any) {
+              Alert.alert(
+                'Delete Error',
+                error.message || 'Unable to delete proposal.'
+              );
+            }
+          },
+        },
+      ]
     );
-
-    if (!confirmed) {
-      return;
-    }
-
-    const user = auth.currentUser;
-
-    if (!user) {
-      router.replace('/');
-      return;
-    }
-
-    try {
-      const token = await user.getIdToken();
-
-      await deleteProposal(proposalId, token);
-
-      await loadDashboard();
-
-      window.alert('The proposal has been deleted successfully.');
-    } catch (error: any) {
-      window.alert(
-        error.message || 'Unable to delete proposal.'
-      );
-    }
   };
 
   // Update proposal status (administrators only).
@@ -292,9 +301,13 @@ export default function DashboardScreen() {
 
       await loadDashboard();
 
-      window.alert(`Proposal status updated to ${status}.`);
+      Alert.alert(
+        'Success',
+        `Proposal status updated to ${status}.`
+      );
     } catch (error: any) {
-      window.alert(
+      Alert.alert(
+        'Status Update Error',
         error.message || 'Unable to update proposal status.'
       );
     }
@@ -334,7 +347,7 @@ export default function DashboardScreen() {
   if (isLoading) {
     return (
       <SafeAreaView style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#142B50" />
+        <ActivityIndicator size="large" color="#700000" />
         <Text style={styles.loadingText}>
           Loading VoiceBridge...
         </Text>
@@ -350,6 +363,7 @@ export default function DashboardScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={refreshDashboard}
+            tintColor="#700000"
           />
         }
       >
@@ -396,26 +410,28 @@ export default function DashboardScreen() {
           </Text>
         </Pressable>
 
-        {/* Dashboard statistics */}
-        <View style={styles.statsContainer}>
-          <View style={styles.statCard}>
-            <Text style={styles.statNumber}>
-              {proposals.length}
-            </Text>
-            <Text style={styles.statLabel}>
-              Campus Proposals
-            </Text>
-          </View>
+        {/* Dashboard statistics - administrators only */}
+        {userRole === 'admin' && (
+          <View style={styles.statsContainer}>
+            <View style={styles.statCard}>
+              <Text style={styles.statNumber}>
+                {proposals.length}
+              </Text>
+              <Text style={styles.statLabel}>
+                Campus Proposals
+              </Text>
+            </View>
 
-          <View style={styles.statCard}>
-            <Text style={styles.statNumber}>
-              {proposals.filter((p) => p.status === 'open').length}
-            </Text>
-            <Text style={styles.statLabel}>
-              Open Proposals
-            </Text>
+            <View style={styles.statCard}>
+              <Text style={styles.statNumber}>
+                {proposals.filter((p) => p.status === 'open').length}
+              </Text>
+              <Text style={styles.statLabel}>
+                Open Proposals
+              </Text>
+            </View>
           </View>
-        </View>
+        )}
 
         {/* Create proposal button */}
         <Pressable
@@ -519,9 +535,12 @@ export default function DashboardScreen() {
             Campus Proposals
           </Text>
 
-          <Text style={styles.proposalCount}>
-            {proposals.length} total
-          </Text>
+          {/* Total count visible to administrators only */}
+          {userRole === 'admin' && (
+            <Text style={styles.proposalCount}>
+              {proposals.length} total
+            </Text>
+          )}
         </View>
 
         {proposals.length === 0 ? (
@@ -792,387 +811,468 @@ export default function DashboardScreen() {
   );
 }
 
+// VoiceBridge dark red, white, and cream styling.
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F4F7FC',
+    backgroundColor: '#F5EBD8',
   },
+
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#F4F7FC',
+    backgroundColor: '#F5EBD8',
   },
+
   loadingText: {
     marginTop: 12,
-    color: '#65748B',
+    color: '#700000',
   },
+
   scrollContent: {
     padding: 20,
     paddingBottom: 40,
   },
+
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 22,
   },
+
   brand: {
     fontSize: 25,
     fontWeight: 'bold',
-    color: '#142B50',
+    color: '#700000',
   },
+
   subtitle: {
-    color: '#65748B',
+    color: '#700000',
     marginTop: 3,
   },
+
   logoutButton: {
-    backgroundColor: '#E5EAF2',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 9,
+    borderWidth: 1,
+    borderColor: '#700000',
   },
+
   logoutText: {
-    color: '#142B50',
+    color: '#700000',
     fontWeight: '600',
   },
+
   welcomeCard: {
-    backgroundColor: '#142B50',
+    backgroundColor: '#700000',
     padding: 24,
     borderRadius: 17,
     marginBottom: 18,
   },
+
   welcomeLabel: {
-    color: '#B7C9E5',
+    color: '#F5EBD8',
     fontSize: 11,
     fontWeight: 'bold',
     letterSpacing: 1.5,
   },
+
   welcomeName: {
     color: '#FFFFFF',
     fontSize: 27,
     fontWeight: 'bold',
     marginTop: 10,
   },
+
   welcomeDescription: {
-    color: '#D6E1F0',
+    color: '#F5EBD8',
     marginTop: 8,
   },
+
   notificationsButton: {
-    backgroundColor: '#2364AA',
+    backgroundColor: '#700000',
     padding: 14,
     borderRadius: 10,
     alignItems: 'center',
     marginBottom: 18,
   },
+
   notificationsButtonText: {
     color: '#FFFFFF',
     fontWeight: 'bold',
     fontSize: 14,
   },
+
   statsContainer: {
     flexDirection: 'row',
     gap: 12,
     marginBottom: 18,
   },
+
   statCard: {
     flex: 1,
     backgroundColor: '#FFFFFF',
     padding: 18,
     borderRadius: 13,
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E5D8C4',
   },
+
   statNumber: {
     fontSize: 27,
     fontWeight: 'bold',
-    color: '#142B50',
+    color: '#700000',
   },
+
   statLabel: {
     fontSize: 12,
-    color: '#65748B',
+    color: '#700000',
     marginTop: 5,
   },
+
   createButton: {
-    backgroundColor: '#2364AA',
+    backgroundColor: '#700000',
     padding: 16,
     borderRadius: 11,
     alignItems: 'center',
     marginBottom: 22,
   },
+
   createButtonText: {
     color: '#FFFFFF',
     fontWeight: 'bold',
     fontSize: 15,
   },
+
   userManagementButton: {
-    backgroundColor: '#142B50',
+    backgroundColor: '#4A0000',
     padding: 13,
     borderRadius: 8,
     alignItems: 'center',
     marginTop: -10,
     marginBottom: 22,
   },
+
   userManagementButtonText: {
     color: '#FFFFFF',
     fontWeight: 'bold',
   },
+
   formCard: {
     backgroundColor: '#FFFFFF',
     padding: 20,
     borderRadius: 14,
     marginBottom: 24,
+    borderWidth: 1,
+    borderColor: '#E5D8C4',
   },
+
   sectionTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#142B50',
+    color: '#700000',
   },
+
   label: {
     fontWeight: '600',
-    color: '#263750',
+    color: '#700000',
     marginTop: 16,
     marginBottom: 7,
   },
+
   input: {
     borderWidth: 1,
-    borderColor: '#DCE3ED',
+    borderColor: '#D8C7B0',
     borderRadius: 9,
     padding: 12,
-    color: '#142B50',
+    color: '#4A0000',
     backgroundColor: '#FFFFFF',
   },
+
   descriptionInput: {
     height: 105,
   },
+
   categoryContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
     marginTop: 3,
   },
+
   categoryButton: {
     borderWidth: 1,
-    borderColor: '#DCE3ED',
+    borderColor: '#700000',
     borderRadius: 20,
     paddingHorizontal: 12,
     paddingVertical: 9,
   },
+
   selectedCategory: {
-    backgroundColor: '#142B50',
-    borderColor: '#142B50',
+    backgroundColor: '#700000',
+    borderColor: '#700000',
   },
+
   categoryText: {
-    color: '#65748B',
+    color: '#700000',
     fontSize: 12,
   },
+
   selectedCategoryText: {
     color: '#FFFFFF',
   },
+
   submitButton: {
-    backgroundColor: '#2364AA',
+    backgroundColor: '#700000',
     padding: 15,
     borderRadius: 9,
     alignItems: 'center',
     marginTop: 20,
   },
+
   disabledButton: {
     opacity: 0.6,
   },
+
   submitButtonText: {
     color: '#FFFFFF',
     fontWeight: 'bold',
   },
+
   proposalsHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 14,
   },
+
   proposalCount: {
-    color: '#65748B',
+    color: '#700000',
     fontSize: 12,
   },
+
   emptyCard: {
     backgroundColor: '#FFFFFF',
     padding: 25,
     borderRadius: 13,
     alignItems: 'center',
   },
+
   emptyTitle: {
     fontSize: 17,
     fontWeight: 'bold',
-    color: '#142B50',
+    color: '#700000',
   },
+
   emptyDescription: {
     textAlign: 'center',
-    color: '#65748B',
+    color: '#6D5A50',
     marginTop: 8,
     lineHeight: 20,
   },
+
   proposalCard: {
     backgroundColor: '#FFFFFF',
     padding: 18,
     borderRadius: 13,
     marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#E5D8C4',
   },
+
   proposalTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+
   categoryBadge: {
-    backgroundColor: '#E8F0FA',
-    color: '#2364AA',
+    backgroundColor: '#F5EBD8',
+    color: '#700000',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 20,
     fontSize: 11,
     fontWeight: '600',
   },
+
   status: {
     fontSize: 10,
     fontWeight: 'bold',
-    color: '#27834A',
+    color: '#700000',
   },
+
   proposalTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#142B50',
+    color: '#700000',
     marginTop: 14,
   },
+
   proposalDescription: {
-    color: '#65748B',
+    color: '#6D5A50',
     lineHeight: 21,
     marginTop: 8,
   },
+
   proposalDate: {
-    color: '#8995A7',
+    color: '#8A7568',
     fontSize: 11,
     marginTop: 12,
   },
+
   voteContainer: {
     flexDirection: 'row',
     gap: 10,
     marginTop: 16,
   },
+
   supportButton: {
     flex: 1,
-    backgroundColor: '#27834A',
+    backgroundColor: '#700000',
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
   },
+
   opposeButton: {
     flex: 1,
-    backgroundColor: '#B83A3A',
+    backgroundColor: '#4A0000',
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
   },
+
   voteText: {
     color: '#FFFFFF',
     fontWeight: 'bold',
   },
+
   commentsButton: {
     borderWidth: 1,
-    borderColor: '#DCE3ED',
+    borderColor: '#700000',
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
     marginTop: 12,
+    backgroundColor: '#F5EBD8',
   },
+
   commentsText: {
-    color: '#2364AA',
+    color: '#700000',
     fontWeight: '600',
   },
+
   editForm: {
     marginTop: 14,
   },
+
   editHeading: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#142B50',
+    color: '#700000',
   },
+
   editButton: {
-    backgroundColor: '#E8F0FA',
+    backgroundColor: '#F5EBD8',
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
     marginTop: 14,
   },
+
   editButtonText: {
-    color: '#2364AA',
+    color: '#700000',
     fontWeight: 'bold',
   },
+
   cancelButton: {
     borderWidth: 1,
-    borderColor: '#DCE3ED',
+    borderColor: '#D8C7B0',
     padding: 13,
     borderRadius: 8,
     alignItems: 'center',
     marginTop: 10,
   },
+
   cancelText: {
-    color: '#65748B',
+    color: '#700000',
     fontWeight: '600',
   },
+
   deleteButton: {
-    backgroundColor: '#FCE8E8',
+    backgroundColor: '#F5EBD8',
+    borderWidth: 1,
+    borderColor: '#700000',
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
     marginTop: 12,
   },
+
   deleteButtonText: {
-    color: '#B83A3A',
+    color: '#700000',
     fontWeight: 'bold',
   },
+
   adminControls: {
     marginTop: 18,
     padding: 14,
-    backgroundColor: '#F4F7FC',
+    backgroundColor: '#F5EBD8',
     borderRadius: 10,
   },
+
   adminHeading: {
     fontSize: 15,
     fontWeight: 'bold',
-    color: '#142B50',
+    color: '#700000',
     marginBottom: 10,
   },
+
   approveButton: {
-    backgroundColor: '#27834A',
+    backgroundColor: '#700000',
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
     marginBottom: 8,
   },
+
   rejectButton: {
-    backgroundColor: '#B83A3A',
+    backgroundColor: '#4A0000',
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
     marginBottom: 8,
   },
+
   closeButton: {
-    backgroundColor: '#65748B',
+    backgroundColor: '#8A7568',
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
     marginBottom: 8,
   },
+
   reopenButton: {
-    backgroundColor: '#2364AA',
+    backgroundColor: '#700000',
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
   },
+
   adminButtonText: {
     color: '#FFFFFF',
     fontWeight: 'bold',
   },
+
   footer: {
     textAlign: 'center',
-    color: '#8995A7',
+    color: '#8A7568',
     fontSize: 11,
     marginTop: 25,
   },
