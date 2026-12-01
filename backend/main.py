@@ -36,7 +36,6 @@ app.add_middleware(
 )
 
 
-
 # ==================================================
 # REQUEST MODELS
 # ==================================================
@@ -81,14 +80,37 @@ class UserRoleRequest(BaseModel):
 
 
 # Define the account information a user can update.
+# Both fields are optional so existing name-only updates still work.
 class UserProfileUpdateRequest(BaseModel):
-    name: str
+    name: str | None = None
+    is_anonymous: bool | None = None
 
 
 # Define notification preferences for the signed-in user.
 class NotificationPreferencesRequest(BaseModel):
     status_updates: bool = True
     new_comments: bool = True
+
+
+# ==================================================
+# AUTHOR DISPLAY HELPER
+# ==================================================
+
+# Return the correct public display name for a user.
+def get_author_display_name(uid: str) -> str:
+    profile = database.users.find_one(
+        {"uid": uid},
+        {"_id": 0, "name": 1, "is_anonymous": 1}
+    )
+
+    if profile is None:
+        return "Anonymous"
+
+    # Hide the user's name when anonymous posting is enabled.
+    if profile.get("is_anonymous", False):
+        return "Anonymous"
+
+    return profile.get("name") or "Unknown User"
 
 
 # ==================================================
@@ -183,6 +205,7 @@ def register_user(
         "name": request.name,
         "email": user.get("email"),
         "role": "student",
+        "is_anonymous": False,
         "created_at": datetime.now(timezone.utc)
     }
 
@@ -215,7 +238,7 @@ def get_user_profile(
             detail="User profile not found. Please register first."
         )
 
-    # Return default preferences for accounts created before settings existed.
+    # Return default preferences for older accounts.
     profile.setdefault(
         "notification_preferences",
         {
@@ -223,6 +246,9 @@ def get_user_profile(
             "new_comments": True
         }
     )
+
+    # Existing accounts default to non-anonymous.
+    profile.setdefault("is_anonymous", False)
 
     return profile
 
@@ -233,25 +259,40 @@ def update_user_profile(
     request: UserProfileUpdateRequest,
     user: dict = Depends(verify_firebase_token)
 ):
-    # Remove extra whitespace and validate the submitted name.
-    cleaned_name = request.name.strip()
+    updates = {}
 
-    if not cleaned_name:
+    # Validate and prepare the name if it was provided.
+    if request.name is not None:
+        cleaned_name = request.name.strip()
+
+        if not cleaned_name:
+            raise HTTPException(
+                status_code=400,
+                detail="Name cannot be empty."
+            )
+
+        if len(cleaned_name) > 100:
+            raise HTTPException(
+                status_code=400,
+                detail="Name cannot be longer than 100 characters."
+            )
+
+        updates["name"] = cleaned_name
+
+    # Save the anonymous preference if it was provided.
+    if request.is_anonymous is not None:
+        updates["is_anonymous"] = request.is_anonymous
+
+    if not updates:
         raise HTTPException(
             status_code=400,
-            detail="Name cannot be empty."
-        )
-
-    if len(cleaned_name) > 100:
-        raise HTTPException(
-            status_code=400,
-            detail="Name cannot be longer than 100 characters."
+            detail="No account information was provided."
         )
 
     # Update only the authenticated user's profile.
     result = database.users.update_one(
         {"uid": user["uid"]},
-        {"$set": {"name": cleaned_name}}
+        {"$set": updates}
     )
 
     if result.matched_count == 0:
@@ -262,7 +303,7 @@ def update_user_profile(
 
     return {
         "message": "Account information updated successfully.",
-        "name": cleaned_name
+        **updates
     }
 
 
@@ -436,6 +477,11 @@ def get_proposals():
     for proposal in proposals:
         proposal["_id"] = str(proposal["_id"])
 
+        # Resolve the current author's anonymous preference.
+        proposal["author_name"] = get_author_display_name(
+            proposal.get("creator_id", "")
+        )
+
     return proposals
 
 
@@ -460,6 +506,11 @@ def get_proposal(proposal_id: str):
         )
 
     proposal["_id"] = str(proposal["_id"])
+
+    # Resolve the current author's anonymous preference.
+    proposal["author_name"] = get_author_display_name(
+        proposal.get("creator_id", "")
+    )
 
     return proposal
 
@@ -743,6 +794,11 @@ def get_comments(proposal_id: str):
 
     for comment in comments:
         comment["_id"] = str(comment["_id"])
+
+        # Resolve the current author's anonymous preference.
+        comment["author_name"] = get_author_display_name(
+            comment.get("user_id", "")
+        )
 
     return comments
 

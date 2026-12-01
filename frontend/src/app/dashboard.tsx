@@ -14,7 +14,7 @@ import {
   Image,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { onAuthStateChanged } from 'firebase/auth';
 
 import { auth } from '../config/firebase';
@@ -119,6 +119,45 @@ export default function DashboardScreen() {
 
     return unsubscribe;
   }, [loadDashboard, router]);
+
+  // Refresh unread notifications whenever the dashboard becomes active.
+  useFocusEffect(
+    useCallback(() => {
+      let isActive = true;
+
+      const refreshUnreadCount = async () => {
+        const user = auth.currentUser;
+
+        if (!user) {
+          return;
+        }
+
+        try {
+          const token = await user.getIdToken();
+          const notificationData = await getNotifications(token);
+
+          if (isActive) {
+            setUnreadCount(
+              notificationData.notifications.filter(
+                (notification) => !notification.is_read
+              ).length
+            );
+          }
+        } catch (error) {
+          console.error(
+            'Unable to refresh unread notifications:',
+            error
+          );
+        }
+      };
+
+      refreshUnreadCount();
+
+      return () => {
+        isActive = false;
+      };
+    }, [])
+  );
 
   // Refresh dashboard.
   const refreshDashboard = async () => {
@@ -745,10 +784,10 @@ export default function DashboardScreen() {
                         onPress={() =>
                           handleVote(proposal._id, 'support')
                         }
+                        accessibilityRole="button"
+                        accessibilityLabel="Thumbs up: Support proposal"
                       >
-                        <Text style={styles.voteText}>
-                          Support
-                        </Text>
+                        <Text style={styles.voteIcon}>👍</Text>
                       </Pressable>
 
                       <Pressable
@@ -756,10 +795,10 @@ export default function DashboardScreen() {
                         onPress={() =>
                           handleVote(proposal._id, 'oppose')
                         }
+                        accessibilityRole="button"
+                        accessibilityLabel="Thumbs down: Oppose proposal"
                       >
-                        <Text style={styles.voteText}>
-                          Oppose
-                        </Text>
+                        <Text style={styles.voteIcon}>👎</Text>
                       </Pressable>
                     </View>
                   )}
@@ -832,10 +871,19 @@ export default function DashboardScreen() {
               style={styles.menuButton}
               onPress={() => setMenuOpen((previous) => !previous)}
               accessibilityRole="button"
-              accessibilityLabel="Open menu"
+              accessibilityLabel={
+                unreadCount > 0
+                  ? `Open menu, ${unreadCount} unread notifications`
+                  : 'Open menu'
+              }
               accessibilityState={{ expanded: menuOpen }}
             >
               <Text style={styles.menuIcon}>☰</Text>
+
+              {/* Notification dot appears when unread notifications exist. */}
+              {unreadCount > 0 && (
+                <View style={styles.notificationDot} />
+              )}
             </Pressable>
 
             {menuOpen && (
@@ -1046,6 +1094,20 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 27,
     fontWeight: 'bold',
+  },
+
+  // Small filled dot at the top-left of the hamburger button.
+  notificationDot: {
+    position: 'absolute',
+    top: 4,
+    left: 4,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#700000',
+    zIndex: 2,
   },
 
   menuDropdown: {
@@ -1322,9 +1384,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  voteText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
+  voteIcon: {
+    fontSize: 25,
+    textAlign: 'center',
   },
 
   commentsButton: {

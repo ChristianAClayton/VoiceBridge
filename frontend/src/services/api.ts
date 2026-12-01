@@ -8,6 +8,7 @@ export interface Proposal {
   description: string;
   category: string;
   creator_id: string;
+  author_name?: string;
   status: 'open' | 'closed' | 'approved' | 'rejected';
   created_at: string;
 }
@@ -18,6 +19,7 @@ export interface User {
   name: string;
   email: string;
   role: 'student' | 'admin';
+  is_anonymous: boolean;
 }
 
 // Comment information returned by the backend.
@@ -26,6 +28,7 @@ export interface ProposalComment {
   user_id: string;
   proposal_id: string;
   comment: string;
+  author_name?: string;
   created_at: string;
 }
 
@@ -146,12 +149,16 @@ export async function getUserProfile(
   return apiRequest('/users/me', 'GET', idToken);
 }
 
-// Update the signed-in user's account name.
+// Update the signed-in user's name and anonymous preference.
 export async function updateUserProfile(
   name: string,
+  isAnonymous: boolean,
   idToken: string
 ) {
-  return apiRequest('/users/me', 'PUT', idToken, { name });
+  return apiRequest('/users/me', 'PUT', idToken, {
+    name,
+    is_anonymous: isAnonymous,
+  });
 }
 
 // Retrieve notification preferences.

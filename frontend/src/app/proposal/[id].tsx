@@ -126,7 +126,7 @@ export default function ProposalDetailsScreen() {
       contentContainerStyle={styles.content}
     >
       <TouchableOpacity onPress={() => router.back()}>
-        <Text style={styles.backText}>← Back to Dashboard</Text>
+        <Text style={styles.backText}>‹ Back to Dashboard</Text>
       </TouchableOpacity>
 
       {/* Proposal information */}
@@ -136,6 +136,10 @@ export default function ProposalDetailsScreen() {
         <View style={styles.categoryBadge}>
           <Text style={styles.category}>{proposal.category}</Text>
         </View>
+
+        <Text style={styles.authorName}>
+          Posted by: {proposal.author_name || 'Anonymous'}
+        </Text>
 
         <Text style={styles.description}>
           {proposal.description}
@@ -189,6 +193,10 @@ export default function ProposalDetailsScreen() {
       ) : (
         comments.map((comment) => (
           <View key={comment._id} style={styles.commentCard}>
+            <Text style={styles.commentAuthor}>
+              {comment.author_name || 'Anonymous'}
+            </Text>
+
             <Text style={styles.commentText}>
               {comment.comment}
             </Text>
@@ -273,6 +281,12 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 13,
   },
+  authorName: {
+    color: '#8A7568',
+    fontSize: 13,
+    fontWeight: '600',
+    marginBottom: 14,
+  },
   description: {
     fontSize: 16,
     lineHeight: 24,
@@ -349,6 +363,12 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     borderWidth: 1,
     borderColor: '#E8D9C2',
+  },
+  commentAuthor: {
+    color: '#700000',
+    fontSize: 14,
+    fontWeight: 'bold',
+    marginBottom: 8,
   },
   commentText: {
     fontSize: 16,

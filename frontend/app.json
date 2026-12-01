@@ -1,4 +1,3 @@
-
 {
   "expo": {
     "name": "VoiceBridge",
@@ -52,6 +51,12 @@
       "eas": {
         "projectId": "b8119893-2f48-4a33-b66f-9813a5cc49fd"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/b8119893-2f48-4a33-b66f-9813a5cc49fd"
     }
   }
 }

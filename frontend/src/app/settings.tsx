@@ -31,6 +31,7 @@ export default function SettingsScreen() {
   // Account information.
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [isAnonymous, setIsAnonymous] = useState(false);
 
   // Notification preferences.
   const [statusUpdates, setStatusUpdates] = useState(true);
@@ -67,6 +68,7 @@ export default function SettingsScreen() {
 
       setName(profile.name || '');
       setEmail(profile.email || currentUser.email || '');
+      setIsAnonymous(profile.is_anonymous ?? false);
 
       setStatusUpdates(preferences.status_updates);
       setNewComments(preferences.new_comments);
@@ -80,7 +82,7 @@ export default function SettingsScreen() {
     }
   }
 
-  // Save the updated account name.
+  // Save the updated account name and anonymous preference.
   async function handleSaveAccount() {
     const cleanedName = name.trim();
 
@@ -100,13 +102,19 @@ export default function SettingsScreen() {
 
       const idToken = await currentUser.getIdToken();
 
-      await updateUserProfile(cleanedName, idToken);
+      await updateUserProfile(
+        cleanedName,
+        isAnonymous,
+        idToken
+      );
 
       setName(cleanedName);
 
       Alert.alert(
         'Success',
-        'Your account information has been updated.'
+        isAnonymous
+          ? 'Your account has been updated. Your name will appear as Anonymous on proposals and comments.'
+          : 'Your account information has been updated. Your name will appear on proposals and comments.'
       );
     } catch (error: any) {
       Alert.alert(
@@ -211,6 +219,38 @@ export default function SettingsScreen() {
 
           <Text style={styles.helperText}>
             Your email is managed through your Firebase login account.
+          </Text>
+
+          {/* Anonymous Posting */}
+          <View style={styles.preferenceDivider} />
+
+          <View style={styles.preferenceRow}>
+            <View style={styles.preferenceTextContainer}>
+              <Text style={styles.preferenceTitle}>
+                Anonymous Posting
+              </Text>
+
+              <Text style={styles.preferenceDescription}>
+                Hide your name on proposals and comments. Your account
+                will still be used to manage your activity.
+              </Text>
+            </View>
+
+            <Switch
+              value={isAnonymous}
+              onValueChange={setIsAnonymous}
+              trackColor={{
+                false: '#D8CBB9',
+                true: '#A64B4B',
+              }}
+              thumbColor={isAnonymous ? '#700000' : '#F5EBD8'}
+            />
+          </View>
+
+          <Text style={styles.helperText}>
+            {isAnonymous
+              ? 'Your proposals and comments will display Anonymous.'
+              : 'Your proposals and comments will display your account name.'}
           </Text>
 
           <TouchableOpacity
