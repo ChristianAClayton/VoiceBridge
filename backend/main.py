@@ -28,11 +28,13 @@ app.add_middleware(
         "http://127.0.0.1:8081",
         "http://localhost:8082",
         "http://127.0.0.1:8082",
+        "https://voicebridge75--34ne7nszhb.expo.app",
     ],
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 
 # ==================================================
